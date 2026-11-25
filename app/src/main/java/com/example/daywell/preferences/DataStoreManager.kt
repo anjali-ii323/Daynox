@@ -1,0 +1,170 @@
+package com.example.daywell.preferences
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import javax.inject.Inject
+import javax.inject.Singleton
+
+val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "daywell_preferences")
+
+@Singleton
+class DataStoreManager @Inject constructor(
+    @param:ApplicationContext private val context: Context
+) {
+    private val dataStore = context.dataStore
+
+    companion object {
+        val KEY_REMINDER_ENABLED = booleanPreferencesKey("reminder_enabled")
+        val KEY_REMINDER_HOUR = intPreferencesKey("reminder_hour")
+        val KEY_REMINDER_MINUTE = intPreferencesKey("reminder_minute")
+        val KEY_USER_NAME = stringPreferencesKey("user_name")
+        val KEY_USER_EMAIL = stringPreferencesKey("user_email")
+        val KEY_USER_PASSWORD = stringPreferencesKey("user_password")
+        val KEY_USER_UID = stringPreferencesKey("user_uid")
+        val KEY_IS_LOGGED_IN = booleanPreferencesKey("is_logged_in")
+        val KEY_LAST_BACKUP = stringPreferencesKey("last_backup")
+        val KEY_HAPTIC_ENABLED = booleanPreferencesKey("haptic_enabled")
+        val KEY_USER_AVATAR = stringPreferencesKey("user_avatar")
+        val KEY_WEEK_STARTS_ON = stringPreferencesKey("week_starts_on")
+        val KEY_ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
+    }
+
+    val onboardingCompleted: Flow<Boolean> = dataStore.data.map { preferences ->
+        preferences[KEY_ONBOARDING_COMPLETED] ?: isOnboardingCompletedSync
+    }
+
+    val isOnboardingCompletedSync: Boolean
+        get() {
+            val sp = context.getSharedPreferences("daynox_onboarding", Context.MODE_PRIVATE)
+            return sp.getBoolean("onboarding_completed", false)
+        }
+
+    fun setOnboardingCompletedSync(completed: Boolean = true) {
+        context.getSharedPreferences("daynox_onboarding", Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean("onboarding_completed", completed)
+            .apply()
+    }
+
+    val userAvatar: Flow<String> = dataStore.data.map { preferences ->
+        preferences[KEY_USER_AVATAR] ?: ""
+    }
+
+    val weekStartsOn: Flow<String> = dataStore.data.map { preferences ->
+        preferences[KEY_WEEK_STARTS_ON] ?: "Monday"
+    }
+
+    val hapticEnabled: Flow<Boolean> = dataStore.data.map { preferences ->
+        preferences[KEY_HAPTIC_ENABLED] ?: true
+    }
+
+    val reminderEnabled: Flow<Boolean> = dataStore.data.map { preferences ->
+        preferences[KEY_REMINDER_ENABLED] ?: true
+    }
+
+    val reminderHour: Flow<Int> = dataStore.data.map { preferences ->
+        preferences[KEY_REMINDER_HOUR] ?: 20 // Default 8:00 PM
+    }
+
+    val reminderMinute: Flow<Int> = dataStore.data.map { preferences ->
+        preferences[KEY_REMINDER_MINUTE] ?: 0
+    }
+
+    val userName: Flow<String> = dataStore.data.map { preferences ->
+        preferences[KEY_USER_NAME] ?: ""
+    }
+
+    val userEmail: Flow<String> = dataStore.data.map { preferences ->
+        preferences[KEY_USER_EMAIL] ?: ""
+    }
+
+    val userPassword: Flow<String> = dataStore.data.map { preferences ->
+        preferences[KEY_USER_PASSWORD] ?: ""
+    }
+
+    val userUid: Flow<String> = dataStore.data.map { preferences ->
+        preferences[KEY_USER_UID] ?: ""
+    }
+
+    val isLoggedIn: Flow<Boolean> = dataStore.data.map { preferences ->
+        preferences[KEY_IS_LOGGED_IN] ?: false
+    }
+
+    val lastBackup: Flow<String> = dataStore.data.map { preferences ->
+        preferences[KEY_LAST_BACKUP] ?: "Active"
+    }
+
+    suspend fun setReminderEnabled(enabled: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[KEY_REMINDER_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setReminderTime(hour: Int, minute: Int) {
+        dataStore.edit { preferences ->
+            preferences[KEY_REMINDER_HOUR] = hour
+            preferences[KEY_REMINDER_MINUTE] = minute
+        }
+    }
+
+    suspend fun setHapticEnabled(enabled: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[KEY_HAPTIC_ENABLED] = enabled
+        }
+    }
+
+    suspend fun saveUserProfile(name: String, email: String, uid: String = "", password: String = "") {
+        dataStore.edit { preferences ->
+            preferences[KEY_USER_NAME] = name.trim()
+            preferences[KEY_USER_EMAIL] = email.trim()
+            if (uid.isNotEmpty()) {
+                preferences[KEY_USER_UID] = uid
+            }
+            if (password.isNotEmpty()) {
+                preferences[KEY_USER_PASSWORD] = password
+            }
+            preferences[KEY_IS_LOGGED_IN] = true
+        }
+    }
+
+    suspend fun clearSession() {
+        dataStore.edit { preferences ->
+            preferences[KEY_IS_LOGGED_IN] = false
+            preferences[KEY_USER_UID] = ""
+        }
+    }
+
+    suspend fun updateBackupStatus(status: String) {
+        dataStore.edit { preferences ->
+            preferences[KEY_LAST_BACKUP] = status
+        }
+    }
+
+    suspend fun setUserAvatar(avatar: String) {
+        dataStore.edit { preferences ->
+            preferences[KEY_USER_AVATAR] = avatar
+        }
+    }
+
+    suspend fun setWeekStartsOn(weekStartsOn: String) {
+        dataStore.edit { preferences ->
+            preferences[KEY_WEEK_STARTS_ON] = weekStartsOn
+        }
+    }
+
+    suspend fun setOnboardingCompleted(completed: Boolean = true) {
+        setOnboardingCompletedSync(completed)
+        dataStore.edit { preferences ->
+            preferences[KEY_ONBOARDING_COMPLETED] = completed
+        }
+    }
+}
