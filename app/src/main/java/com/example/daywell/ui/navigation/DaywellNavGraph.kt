@@ -1,0 +1,191 @@
+package com.example.daywell.ui.navigation
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.navArgument
+import com.example.daywell.data.repository.AuthRepository
+import com.example.daywell.preferences.DataStoreManager
+import com.example.daywell.ui.screens.add.AddActivityScreen
+import com.example.daywell.ui.screens.add.AddActivityViewModel
+import com.example.daywell.ui.screens.auth.AuthViewModel
+import com.example.daywell.ui.screens.auth.LoginScreen
+import com.example.daywell.ui.screens.auth.RegisterScreen
+import com.example.daywell.ui.screens.auth.WelcomeScreen
+import com.example.daywell.ui.screens.detail.ActivityDetailScreen
+import com.example.daywell.ui.screens.detail.ActivityDetailViewModel
+import com.example.daywell.ui.screens.home.HomeScreen
+import com.example.daywell.ui.screens.home.HomeViewModel
+import com.example.daywell.ui.screens.profile.ProfileViewModel
+import dagger.hilt.EntryPoint
+import dagger.hilt.InstallIn
+import dagger.hilt.android.EntryPointAccessors
+import dagger.hilt.components.SingletonComponent
+
+@EntryPoint
+@InstallIn(SingletonComponent::class)
+interface NavEntryPoint {
+    fun authRepository(): AuthRepository
+    fun dataStoreManager(): DataStoreManager
+}
+
+sealed class Screen(val route: String) {
+    object Welcome : Screen("welcome")
+    object Login : Screen("login")
+    object Register : Screen("register")
+    object Home : Screen("home")
+    object AddActivity : Screen("add_activity")
+    object ActivityDetail : Screen("activity_detail/{activityId}") {
+        fun createRoute(activityId: Int) = "activity_detail/$activityId"
+    }
+}
+
+@Composable
+fun DaywellNavGraph(
+    navController: NavHostController,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val navEntry = remember(context) {
+        EntryPointAccessors.fromApplication(
+            context.applicationContext,
+            NavEntryPoint::class.java
+        )
+    }
+    val authRepository = navEntry.authRepository()
+    val dataStoreManager = navEntry.dataStoreManager()
+
+    val currentUser by authRepository.currentUser.collectAsState()
+    val isInitiallyLoggedIn = authRepository.isUserLoggedIn()
+    val isOnboardingDone = dataStoreManager.isOnboardingCompletedSync
+    val startDest = if (isInitiallyLoggedIn || currentUser != null || isOnboardingDone) Screen.Home.route else Screen.Welcome.route
+
+    NavHost(
+        navController = navController,
+        startDestination = startDest,
+        modifier = modifier
+    ) {
+        // Welcome Screen
+        composable(route = Screen.Welcome.route) {
+            WelcomeScreen(
+                onGetStarted = {
+                    navController.navigate(Screen.Register.route)
+                },
+                onNavigateToRegister = {
+                    navController.navigate(Screen.Register.route)
+                },
+                onNavigateToLogin = {
+                    navController.navigate(Screen.Login.route)
+                },
+                onContinueAsGuest = {
+                    dataStoreManager.setOnboardingCompletedSync(true)
+                    navController.navigate(Screen.Home.route) {
+                        popUpTo(Screen.Welcome.route) { inclusive = true }
+                    }
+                }
+            )
+        }
+
+        // Create Account Screen
+        composable(route = Screen.Register.route) {
+            val authViewModel: AuthViewModel = hiltViewModel()
+            RegisterScreen(
+                viewModel = authViewModel,
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+                onNavigateToLogin = {
+                    navController.navigate(Screen.Login.route) {
+                        popUpTo(Screen.Welcome.route)
+                    }
+                },
+                onAuthSuccess = {
+                    navController.navigate(Screen.Home.route) {
+                        popUpTo(Screen.Welcome.route) { inclusive = true }
+                    }
+                }
+            )
+        }
+
+        // Login Screen
+        composable(route = Screen.Login.route) {
+            val authViewModel: AuthViewModel = hiltViewModel()
+            LoginScreen(
+                viewModel = authViewModel,
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+                onNavigateToRegister = {
+                    navController.navigate(Screen.Register.route) {
+                        popUpTo(Screen.Welcome.route)
+                    }
+                },
+                onAuthSuccess = {
+                    navController.navigate(Screen.Home.route) {
+                        popUpTo(Screen.Welcome.route) { inclusive = true }
+                    }
+                }
+            )
+        }
+
+        // Home Screen
+        composable(route = Screen.Home.route) {
+            val homeViewModel: HomeViewModel = hiltViewModel()
+            val profileViewModel: ProfileViewModel = hiltViewModel()
+            HomeScreen(
+                viewModel = homeViewModel,
+                profileViewModel = profileViewModel,
+                onNavigateToDetail = { activityId ->
+                    navController.navigate(Screen.ActivityDetail.createRoute(activityId))
+                },
+                onNavigateToAdd = {
+                    navController.navigate(Screen.AddActivity.route)
+                },
+                onLogout = {
+                    navController.navigate(Screen.Welcome.route) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                }
+            )
+        }
+
+        // Activity Detail Screen
+        composable(
+            route = Screen.ActivityDetail.route,
+            arguments = listOf(
+                navArgument("activityId") { type = NavType.IntType }
+            )
+        ) {
+            val detailViewModel: ActivityDetailViewModel = hiltViewModel()
+            ActivityDetailScreen(
+                viewModel = detailViewModel,
+                onNavigateBack = {
+                    navController.popBackStack()
+                }
+            )
+        }
+
+        // Add Activity Screen
+        composable(route = Screen.AddActivity.route) {
+            val addViewModel: AddActivityViewModel = hiltViewModel()
+            AddActivityScreen(
+                viewModel = addViewModel,
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+                onActivityCreated = { newId ->
+                    navController.popBackStack()
+                    navController.navigate(Screen.ActivityDetail.createRoute(newId.toInt()))
+                }
+            )
+        }
+    }
+}

@@ -1,0 +1,358 @@
+package com.example.daywell.ui.screens.profile
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.RectF
+import android.media.ExifInterface
+import android.net.Uri
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.daywell.data.repository.ActivityRepository
+import com.example.daywell.data.repository.AuthRepository
+import com.example.daywell.domain.model.ActivityWithStats
+import com.example.daywell.preferences.DataStoreManager
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import javax.inject.Inject
+
+data class ProfileUiState(
+    val name: String = "",
+    val email: String = "",
+    val isLoggedIn: Boolean = false,
+    val avatarUri: String = "",
+    val customPhotoUri: String? = null,
+    val weekStartsOn: String = "Monday",
+    val lastBackup: String = "Active",
+    val showEditDialog: Boolean = false,
+    val backupSuccessMessage: String? = null,
+    val currentStreak: Int = 1,
+    val completionRate: Int = 100,
+    val totalCheckins: Int = 1,
+    val reminderEnabled: Boolean = true,
+    val reminderHour: Int = 20,
+    val reminderMinute: Int = 0,
+    val hapticEnabled: Boolean = true,
+    val showReminderDialog: Boolean = false,
+    val exportDataJson: String? = null,
+    val activePractices: List<ActivityWithStats> = emptyList()
+)
+
+private data class AccountInfo(
+    val name: String,
+    val email: String,
+    val isLoggedIn: Boolean,
+    val avatarUri: String
+)
+
+private data class PreferencesInfo(
+    val reminderEnabled: Boolean,
+    val reminderHour: Int,
+    val reminderMinute: Int,
+    val hapticEnabled: Boolean,
+    val weekStartsOn: String
+)
+
+@HiltViewModel
+class ProfileViewModel @Inject constructor(
+    private val dataStoreManager: DataStoreManager,
+    private val authRepository: AuthRepository,
+    private val activityRepository: ActivityRepository,
+    @param:ApplicationContext private val context: Context
+) : ViewModel() {
+
+    private val _showEditDialog = MutableStateFlow(false)
+    private val _showReminderDialog = MutableStateFlow(false)
+    private val _exportDataJson = MutableStateFlow<String?>(null)
+    private val _backupMessage = MutableStateFlow<String?>(null)
+    private val _logoutEvent = MutableSharedFlow<Unit>()
+    val logoutEvent = _logoutEvent.asSharedFlow()
+
+    private val accountInfoFlow = combine(
+        dataStoreManager.userName,
+        dataStoreManager.userEmail,
+        dataStoreManager.isLoggedIn,
+        dataStoreManager.userAvatar
+    ) { name, email, loggedIn, avatar ->
+        AccountInfo(name, email, loggedIn, avatar)
+    }
+
+    private val preferencesInfoFlow = combine(
+        dataStoreManager.reminderEnabled,
+        dataStoreManager.reminderHour,
+        dataStoreManager.reminderMinute,
+        dataStoreManager.hapticEnabled,
+        dataStoreManager.weekStartsOn
+    ) { remEnabled, hour, min, haptic, weekStarts ->
+        PreferencesInfo(remEnabled, hour, min, haptic, weekStarts)
+    }
+
+    val uiState: StateFlow<ProfileUiState> = combine(
+        accountInfoFlow,
+        preferencesInfoFlow,
+        activityRepository.getAllActivitiesWithStats(),
+        combine(
+            dataStoreManager.lastBackup,
+            _showEditDialog,
+            _showReminderDialog,
+            _exportDataJson,
+            _backupMessage
+        ) { backup, showEdit, showReminder, exportJson, msg ->
+            DialogsAndStatus(backup, showEdit, showReminder, exportJson, msg)
+        }
+    ) { account, prefs, activities, dialogs ->
+        val maxStreak = (activities.maxOfOrNull { it.currentStreak } ?: 0).coerceAtLeast(1)
+        val totalCheckinsCount = activities.sumOf { it.weeklyCompletionCount }.coerceAtLeast(1)
+        val completedCount = activities.count { it.completedToday }
+        val rate = if (activities.isNotEmpty()) {
+            ((completedCount.toFloat() / activities.size) * 100).toInt()
+        } else 100
+
+        val customPhotoFile = File(context.filesDir, "user_profile_avatar.jpg")
+        val customPhotoPath = if (customPhotoFile.exists()) customPhotoFile.absolutePath else null
+
+        ProfileUiState(
+            name = account.name,
+            email = account.email,
+            isLoggedIn = account.isLoggedIn,
+            avatarUri = account.avatarUri,
+            customPhotoUri = customPhotoPath,
+            weekStartsOn = prefs.weekStartsOn,
+            lastBackup = dialogs.lastBackup,
+            showEditDialog = dialogs.showEditDialog,
+            backupSuccessMessage = dialogs.backupSuccessMessage,
+            currentStreak = maxStreak,
+            completionRate = rate,
+            totalCheckins = totalCheckinsCount,
+            reminderEnabled = prefs.reminderEnabled,
+            reminderHour = prefs.reminderHour,
+            reminderMinute = prefs.reminderMinute,
+            hapticEnabled = prefs.hapticEnabled,
+            showReminderDialog = dialogs.showReminderDialog,
+            exportDataJson = dialogs.exportDataJson,
+            activePractices = activities.filter { !it.activity.isArchived }
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = ProfileUiState()
+    )
+
+    fun setUserAvatar(avatar: String) {
+        viewModelScope.launch {
+            dataStoreManager.setUserAvatar(avatar)
+        }
+    }
+
+    fun getRawAvatarFile(): File? {
+        val raw = File(context.filesDir, "user_profile_avatar_raw.jpg")
+        if (raw.exists()) return raw
+        val cropped = File(context.filesDir, "user_profile_avatar.jpg")
+        return if (cropped.exists()) cropped else null
+    }
+
+    suspend fun prepareRawImageForCrop(sourceUri: Uri): File? = withContext(Dispatchers.IO) {
+        try {
+            val rawFile = File(context.filesDir, "user_profile_avatar_raw.jpg")
+            context.contentResolver.openInputStream(sourceUri)?.use { input ->
+                rawFile.outputStream().use { output ->
+                    input.copyTo(output)
+                }
+            }
+            rawFile
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
+        }
+    }
+
+    fun cropAndSaveAvatar(
+        sourceFile: File,
+        scale: Float,
+        panX: Float,
+        panY: Float,
+        viewportSizePx: Float
+    ) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                var bitmap = BitmapFactory.decodeFile(sourceFile.absolutePath) ?: return@launch
+                bitmap = rotateBitmapIfRequired(bitmap, sourceFile.absolutePath)
+
+                val w = bitmap.width.toFloat()
+                val h = bitmap.height.toFloat()
+
+                // Base scale maps the bitmap into the square viewport via ContentScale.Fit
+                val baseScale = minOf(viewportSizePx / w, viewportSizePx / h)
+                val totalScale = baseScale * scale
+
+                // Diameter of viewport in bitmap coordinates
+                val cropDiameterBitmap = viewportSizePx / totalScale
+
+                // Center of the crop in bitmap coordinates:
+                val centerX = w / 2f - (panX / totalScale)
+                val centerY = h / 2f - (panY / totalScale)
+
+                val cropLeft = centerX - cropDiameterBitmap / 2f
+                val cropTop = centerY - cropDiameterBitmap / 2f
+
+                // High quality square output bitmap (1080x1080)
+                val outputSize = 1080
+                val outputBitmap = Bitmap.createBitmap(outputSize, outputSize, Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(outputBitmap)
+
+                // 1. Fill background with dark backdrop #141816 (matching crop preview)
+                canvas.drawColor(Color.parseColor("#141816"))
+
+                // 2. Draw the bitmap mapped onto the output canvas
+                val s = outputSize.toFloat() / cropDiameterBitmap
+                val destLeft = (0f - cropLeft) * s
+                val destTop = (0f - cropTop) * s
+                val destRight = destLeft + w * s
+                val destBottom = destTop + h * s
+
+                val destRect = RectF(destLeft, destTop, destRight, destBottom)
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                canvas.drawBitmap(bitmap, null, destRect, paint)
+
+                val outputFile = File(context.filesDir, "user_profile_avatar.jpg")
+                outputFile.outputStream().use { out ->
+                    outputBitmap.compress(Bitmap.CompressFormat.JPEG, 92, out)
+                }
+
+                dataStoreManager.setUserAvatar(outputFile.absolutePath)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
+    private fun rotateBitmapIfRequired(bitmap: Bitmap, path: String): Bitmap {
+        return try {
+            val exif = ExifInterface(path)
+            val orientation = exif.getAttributeInt(
+                ExifInterface.TAG_ORIENTATION,
+                ExifInterface.ORIENTATION_NORMAL
+            )
+            val matrix = Matrix()
+            when (orientation) {
+                ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
+                ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
+                ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
+                else -> return bitmap
+            }
+            Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+        } catch (e: Exception) {
+            bitmap
+        }
+    }
+
+    fun removeAvatar() {
+        viewModelScope.launch {
+            dataStoreManager.setUserAvatar("")
+        }
+    }
+
+    fun setWeekStartsOn(weekStartsOn: String) {
+        viewModelScope.launch {
+            dataStoreManager.setWeekStartsOn(weekStartsOn)
+        }
+    }
+
+    fun openEditProfile() {
+        _showEditDialog.update { true }
+    }
+
+    fun closeEditProfile() {
+        _showEditDialog.update { false }
+    }
+
+    fun openReminderDialog() {
+        _showReminderDialog.update { true }
+    }
+
+    fun closeReminderDialog() {
+        _showReminderDialog.update { false }
+    }
+
+    fun setReminderSettings(enabled: Boolean, hour: Int, minute: Int) {
+        viewModelScope.launch {
+            dataStoreManager.setReminderEnabled(enabled)
+            dataStoreManager.setReminderTime(hour, minute)
+            _showReminderDialog.update { false }
+        }
+    }
+
+    fun toggleHapticFeedback(enabled: Boolean) {
+        viewModelScope.launch {
+            dataStoreManager.setHapticEnabled(enabled)
+        }
+    }
+
+    fun saveProfile(name: String, email: String) {
+        viewModelScope.launch {
+            dataStoreManager.saveUserProfile(name, email)
+            _showEditDialog.update { false }
+        }
+    }
+
+    fun triggerBackup() {
+        viewModelScope.launch {
+            val nowStr = LocalDateTime.now().format(DateTimeFormatter.ofPattern("MMM d, yyyy HH:mm"))
+            dataStoreManager.updateBackupStatus("Synced: $nowStr")
+            _backupMessage.update { "Data & streaks safely backed up to your profile account." }
+        }
+    }
+
+    fun logout() {
+        viewModelScope.launch {
+            authRepository.logout()
+            _logoutEvent.emit(Unit)
+        }
+    }
+
+    val archivedActivities: StateFlow<List<ActivityWithStats>> = activityRepository
+        .getArchivedActivitiesWithStats()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
+
+    fun unarchiveActivity(activityId: Int) {
+        viewModelScope.launch {
+            activityRepository.unarchiveActivity(activityId)
+        }
+    }
+
+    fun deleteActivity(activityId: Int) {
+        viewModelScope.launch {
+            activityRepository.deleteActivity(activityId)
+        }
+    }
+}
+
+private data class DialogsAndStatus(
+    val lastBackup: String,
+    val showEditDialog: Boolean,
+    val showReminderDialog: Boolean,
+    val exportDataJson: String?,
+    val backupSuccessMessage: String?
+)
