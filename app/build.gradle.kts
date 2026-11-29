@@ -13,20 +13,33 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.example.daywell"
+        applicationId = "com.daynox.app"
         minSdk = 26
         targetSdk = 37
         versionCode = 1
-        versionName = "1.0"
+        versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        create("release") {
+            val debugSigning = signingConfigs.getByName("debug")
+            storeFile = debugSigning.storeFile ?: file("${System.getProperty("user.home")}/.android/debug.keystore")
+            storePassword = debugSigning.storePassword ?: "android"
+            keyAlias = debugSigning.keyAlias ?: "androiddebugkey"
+            keyPassword = debugSigning.keyPassword ?: "android"
+        }
+    }
+
     buildTypes {
         release {
-            optimization {
-                enable = false
-            }
+            isMinifyEnabled = false
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+            signingConfig = signingConfigs.getByName("release")
         }
     }
     compileOptions {
