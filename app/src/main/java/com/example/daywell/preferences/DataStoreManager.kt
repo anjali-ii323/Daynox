@@ -24,6 +24,7 @@ class DataStoreManager @Inject constructor(
 
     companion object {
         val KEY_REMINDER_ENABLED = booleanPreferencesKey("reminder_enabled")
+        val KEY_REMINDER_MODE = stringPreferencesKey("reminder_mode")
         val KEY_REMINDER_HOUR = intPreferencesKey("reminder_hour")
         val KEY_REMINDER_MINUTE = intPreferencesKey("reminder_minute")
         val KEY_USER_NAME = stringPreferencesKey("user_name")
@@ -71,6 +72,10 @@ class DataStoreManager @Inject constructor(
         preferences[KEY_REMINDER_ENABLED] ?: true
     }
 
+    val reminderMode: Flow<String> = dataStore.data.map { preferences ->
+        preferences[KEY_REMINDER_MODE] ?: "3_TIMES"
+    }
+
     val reminderHour: Flow<Int> = dataStore.data.map { preferences ->
         preferences[KEY_REMINDER_HOUR] ?: 20 // Default 8:00 PM
     }
@@ -106,6 +111,12 @@ class DataStoreManager @Inject constructor(
     suspend fun setReminderEnabled(enabled: Boolean) {
         dataStore.edit { preferences ->
             preferences[KEY_REMINDER_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setReminderMode(mode: String) {
+        dataStore.edit { preferences ->
+            preferences[KEY_REMINDER_MODE] = mode
         }
     }
 

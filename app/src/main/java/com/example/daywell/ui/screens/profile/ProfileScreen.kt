@@ -1465,11 +1465,12 @@ fun ProfileScreen(
     if (uiState.showReminderDialog) {
         ReminderSettingsDialog(
             initialEnabled = uiState.reminderEnabled,
+            initialMode = uiState.reminderMode,
             initialHour = uiState.reminderHour,
             initialMinute = uiState.reminderMinute,
             onDismiss = { viewModel.closeReminderDialog() },
-            onSave = { enabled, hour, minute ->
-                viewModel.setReminderSettings(enabled, hour, minute)
+            onSave = { enabled, hour, minute, mode ->
+                viewModel.setReminderSettings(enabled, hour, minute, mode)
             }
         )
     }

@@ -11,6 +11,7 @@ data class HomeUiState(
     val today: LocalDate = LocalDate.now(),
     val userName: String = "",
     val reminderEnabled: Boolean = true,
+    val reminderMode: String = "3_TIMES",
     val reminderHour: Int = 20,
     val reminderMinute: Int = 0,
     val showReminderDialog: Boolean = false,

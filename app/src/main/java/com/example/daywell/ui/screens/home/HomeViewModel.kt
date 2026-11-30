@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -23,7 +24,8 @@ import javax.inject.Inject
 private data class ReminderSettings(
     val enabled: Boolean,
     val hour: Int,
-    val minute: Int
+    val minute: Int,
+    val mode: String
 )
 
 @HiltViewModel
@@ -39,15 +41,22 @@ class HomeViewModel @Inject constructor(
     private val reminderSettingsFlow = combine(
         dataStoreManager.reminderEnabled,
         dataStoreManager.reminderHour,
-        dataStoreManager.reminderMinute
-    ) { enabled, hour, minute ->
-        ReminderSettings(enabled, hour, minute)
+        dataStoreManager.reminderMinute,
+        dataStoreManager.reminderMode
+    ) { enabled, hour, minute, mode ->
+        ReminderSettings(enabled, hour, minute, mode)
     }
 
     init {
         viewModelScope.launch {
             activityRepository.cleanLegacyStarterHabits()
             activityRepository.deduplicateActivities()
+
+            val enabled = dataStoreManager.reminderEnabled.first()
+            val mode = dataStoreManager.reminderMode.first()
+            val hour = dataStoreManager.reminderHour.first()
+            val minute = dataStoreManager.reminderMinute.first()
+            ReminderScheduler.scheduleReminders(context, enabled, mode, hour, minute)
         }
     }
 
@@ -65,6 +74,7 @@ class HomeViewModel @Inject constructor(
             today = LocalDate.now(),
             userName = userName,
             reminderEnabled = reminder.enabled,
+            reminderMode = reminder.mode,
             reminderHour = reminder.hour,
             reminderMinute = reminder.minute,
             showReminderDialog = showDialog,
@@ -141,15 +151,12 @@ class HomeViewModel @Inject constructor(
         _showReminderDialog.update { false }
     }
 
-    fun updateReminderSettings(enabled: Boolean, hour: Int, minute: Int) {
+    fun updateReminderSettings(enabled: Boolean, hour: Int, minute: Int, mode: String = "3_TIMES") {
         viewModelScope.launch {
             dataStoreManager.setReminderEnabled(enabled)
+            dataStoreManager.setReminderMode(mode)
             dataStoreManager.setReminderTime(hour, minute)
-            if (enabled) {
-                ReminderScheduler.scheduleDailyReminder(context, hour, minute)
-            } else {
-                ReminderScheduler.cancelReminder(context)
-            }
+            ReminderScheduler.scheduleReminders(context, enabled, mode, hour, minute)
             _showReminderDialog.update { false }
         }
     }

@@ -16,6 +16,7 @@ import com.example.daywell.data.repository.ActivityRepository
 import com.example.daywell.data.repository.AuthRepository
 import com.example.daywell.domain.model.ActivityWithStats
 import com.example.daywell.preferences.DataStoreManager
+import com.example.daywell.workers.ReminderScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +49,7 @@ data class ProfileUiState(
     val completionRate: Int = 0,
     val totalCheckins: Int = 0,
     val reminderEnabled: Boolean = true,
+    val reminderMode: String = "3_TIMES",
     val reminderHour: Int = 20,
     val reminderMinute: Int = 0,
     val hapticEnabled: Boolean = true,
@@ -63,8 +65,16 @@ private data class AccountInfo(
     val avatarUri: String
 )
 
+private data class ReminderPrefs(
+    val enabled: Boolean,
+    val hour: Int,
+    val minute: Int,
+    val mode: String
+)
+
 private data class PreferencesInfo(
     val reminderEnabled: Boolean,
+    val reminderMode: String,
     val reminderHour: Int,
     val reminderMinute: Int,
     val hapticEnabled: Boolean,
@@ -95,14 +105,28 @@ class ProfileViewModel @Inject constructor(
         AccountInfo(name, email, loggedIn, avatar)
     }
 
-    private val preferencesInfoFlow = combine(
+    private val reminderPrefsFlow = combine(
         dataStoreManager.reminderEnabled,
         dataStoreManager.reminderHour,
         dataStoreManager.reminderMinute,
+        dataStoreManager.reminderMode
+    ) { enabled, hour, min, mode ->
+        ReminderPrefs(enabled, hour, min, mode)
+    }
+
+    private val preferencesInfoFlow = combine(
+        reminderPrefsFlow,
         dataStoreManager.hapticEnabled,
         dataStoreManager.weekStartsOn
-    ) { remEnabled, hour, min, haptic, weekStarts ->
-        PreferencesInfo(remEnabled, hour, min, haptic, weekStarts)
+    ) { reminder, haptic, weekStarts ->
+        PreferencesInfo(
+            reminderEnabled = reminder.enabled,
+            reminderMode = reminder.mode,
+            reminderHour = reminder.hour,
+            reminderMinute = reminder.minute,
+            hapticEnabled = haptic,
+            weekStartsOn = weekStarts
+        )
     }
 
     val uiState: StateFlow<ProfileUiState> = combine(
@@ -143,6 +167,7 @@ class ProfileViewModel @Inject constructor(
             completionRate = rate,
             totalCheckins = totalCheckinsCount,
             reminderEnabled = prefs.reminderEnabled,
+            reminderMode = prefs.reminderMode,
             reminderHour = prefs.reminderHour,
             reminderMinute = prefs.reminderMinute,
             hapticEnabled = prefs.hapticEnabled,
@@ -292,10 +317,12 @@ class ProfileViewModel @Inject constructor(
         _showReminderDialog.update { false }
     }
 
-    fun setReminderSettings(enabled: Boolean, hour: Int, minute: Int) {
+    fun setReminderSettings(enabled: Boolean, hour: Int, minute: Int, mode: String = "3_TIMES") {
         viewModelScope.launch {
             dataStoreManager.setReminderEnabled(enabled)
+            dataStoreManager.setReminderMode(mode)
             dataStoreManager.setReminderTime(hour, minute)
+            ReminderScheduler.scheduleReminders(context, enabled, mode, hour, minute)
             _showReminderDialog.update { false }
         }
     }

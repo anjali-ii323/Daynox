@@ -343,11 +343,12 @@ fun HomeScreen(
         if (uiState.showReminderDialog) {
             ReminderSettingsDialog(
                 initialEnabled = uiState.reminderEnabled,
+                initialMode = uiState.reminderMode,
                 initialHour = uiState.reminderHour,
                 initialMinute = uiState.reminderMinute,
                 onDismiss = { viewModel.closeReminderSettings() },
-                onSave = { enabled, hour, minute ->
-                    viewModel.updateReminderSettings(enabled, hour, minute)
+                onSave = { enabled, hour, minute, mode ->
+                    viewModel.updateReminderSettings(enabled, hour, minute, mode)
                 }
             )
         }
