@@ -7,6 +7,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -50,6 +52,7 @@ import com.example.daywell.ui.theme.CharcoalMedium
 import com.example.daywell.ui.theme.CharcoalMuted
 import com.example.daywell.ui.theme.OffWhiteBackground
 import com.example.daywell.ui.theme.SagePrimary
+import com.example.daywell.ui.theme.StreakGold
 
 @Composable
 fun WelcomeScreen(
@@ -137,7 +140,17 @@ fun WelcomeScreen(
                         ambientColor = CharcoalDark.copy(alpha = 0.15f)
                     ),
                 shape = RoundedCornerShape(36.dp),
-                color = Color.White
+                color = Color.White,
+                border = BorderStroke(
+                    2.dp,
+                    Brush.linearGradient(
+                        listOf(
+                            SagePrimary.copy(alpha = 0.35f),
+                            Color.White,
+                            StreakGold.copy(alpha = 0.35f)
+                        )
+                    )
+                )
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.app_logo),
@@ -149,7 +162,7 @@ fun WelcomeScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
             // Bold Daynox Typography
             Text(
@@ -157,25 +170,30 @@ fun WelcomeScreen(
                 style = MaterialTheme.typography.headlineMedium.copy(
                     fontWeight = FontWeight.Bold,
                     color = CharcoalDark,
-                    letterSpacing = 4.sp,
-                    fontSize = 28.sp
+                    letterSpacing = 6.sp,
+                    fontSize = 30.sp
                 )
             )
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-            // Clean, inspiring tagline without em-dash
-            Text(
-                text = "Build daily habits that stick with quiet consistency and undeniable proof.",
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    color = CharcoalMedium,
-                    fontSize = 15.sp,
-                    lineHeight = 22.sp,
-                    fontWeight = FontWeight.Normal
-                ),
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 12.dp)
-            )
+            // Official Tagline Badge: "Own your day."
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = BotanicalTint,
+                border = BorderStroke(1.dp, SagePrimary.copy(alpha = 0.25f))
+            ) {
+                Text(
+                    text = "Own your day.",
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        color = SagePrimary,
+                        fontSize = 14.sp,
+                        letterSpacing = 2.sp,
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 7.dp)
+                )
+            }
         }
 
         // Primary Actions
@@ -203,37 +221,42 @@ fun WelcomeScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             Row(
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
             ) {
                 Text(
-                    text = "Have an account?",
-                    style = MaterialTheme.typography.bodySmall.copy(color = CharcoalMuted, fontSize = 13.sp)
+                    text = "Already have an account?",
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        color = CharcoalMedium,
+                        fontSize = 14.sp
+                    )
                 )
-                Spacer(modifier = Modifier.width(4.dp))
-                TextButton(onClick = onNavigateToLogin) {
+                TextButton(
+                    onClick = onNavigateToLogin,
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)
+                ) {
                     Text(
                         text = "Sign In",
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.labelLarge.copy(
                             color = SagePrimary,
-                            fontSize = 13.sp
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp
                         )
                     )
                 }
             }
 
-            TextButton(
-                onClick = onContinueAsGuest,
-                modifier = Modifier.padding(top = 2.dp)
-            ) {
+            Spacer(modifier = Modifier.height(4.dp))
+
+            TextButton(onClick = onContinueAsGuest) {
                 Text(
                     text = "Continue as Guest",
                     style = MaterialTheme.typography.bodySmall.copy(
                         color = CharcoalMuted,
-                        fontSize = 12.5.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Medium
                     )
                 )
