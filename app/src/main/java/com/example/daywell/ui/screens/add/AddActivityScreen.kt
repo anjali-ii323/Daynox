@@ -149,9 +149,13 @@ fun AddActivityScreen(
         7 to "Sun"
     )
 
-    Scaffold(
+    Surface(
         modifier = modifier.fillMaxSize(),
-        containerColor = OffWhiteBackground,
+        color = OffWhiteBackground
+    ) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = OffWhiteBackground,
         topBar = {
             TopAppBar(
                 title = {
@@ -729,5 +733,6 @@ fun AddActivityScreen(
                 Spacer(modifier = Modifier.height(20.dp))
             }
         }
+    }
     }
 }

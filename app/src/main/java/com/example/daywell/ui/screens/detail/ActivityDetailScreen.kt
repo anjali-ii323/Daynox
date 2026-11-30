@@ -131,12 +131,14 @@ fun ActivityDetailScreen(
         }
     }
 
-    Scaffold(
-        modifier = modifier
-            .fillMaxSize()
-            .statusBarsPadding(),
-        containerColor = OffWhiteBackground,
-        topBar = {
+    Surface(
+        modifier = modifier.fillMaxSize(),
+        color = OffWhiteBackground
+    ) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = OffWhiteBackground,
+            topBar = {
             TopAppBar(
                 title = { },
                 navigationIcon = {
@@ -355,6 +357,7 @@ fun ActivityDetailScreen(
             else -> { }
         }
     }
+}
 }
 
 @Composable

@@ -152,12 +152,16 @@ fun HomeScreen(
         }
     }
 
-    Scaffold(
-        modifier = modifier
-            .fillMaxSize()
-            .statusBarsPadding(),
-        containerColor = OffWhiteBackground,
-        topBar = {
+    Surface(
+        modifier = modifier.fillMaxSize(),
+        color = OffWhiteBackground
+    ) {
+        Scaffold(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding(),
+            containerColor = OffWhiteBackground,
+            topBar = {
             if (currentTab == BottomNavTab.TODAY && selectedHabitForAction != null) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
@@ -400,6 +404,7 @@ fun HomeScreen(
                 shape = RoundedCornerShape(16.dp)
             )
         }
+    }
     }
 }
 
