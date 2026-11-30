@@ -44,9 +44,9 @@ data class ProfileUiState(
     val lastBackup: String = "Active",
     val showEditDialog: Boolean = false,
     val backupSuccessMessage: String? = null,
-    val currentStreak: Int = 1,
-    val completionRate: Int = 100,
-    val totalCheckins: Int = 1,
+    val currentStreak: Int = 0,
+    val completionRate: Int = 0,
+    val totalCheckins: Int = 0,
     val reminderEnabled: Boolean = true,
     val reminderHour: Int = 20,
     val reminderMinute: Int = 0,
@@ -119,12 +119,12 @@ class ProfileViewModel @Inject constructor(
             DialogsAndStatus(backup, showEdit, showReminder, exportJson, msg)
         }
     ) { account, prefs, activities, dialogs ->
-        val maxStreak = (activities.maxOfOrNull { it.currentStreak } ?: 0).coerceAtLeast(1)
-        val totalCheckinsCount = activities.sumOf { it.weeklyCompletionCount }.coerceAtLeast(1)
+        val maxStreak = activities.maxOfOrNull { it.currentStreak } ?: 0
+        val totalCheckinsCount = activities.sumOf { it.weeklyCompletionCount }
         val completedCount = activities.count { it.completedToday }
         val rate = if (activities.isNotEmpty()) {
             ((completedCount.toFloat() / activities.size) * 100).toInt()
-        } else 100
+        } else 0
 
         val customPhotoFile = File(context.filesDir, "user_profile_avatar.jpg")
         val customPhotoPath = if (customPhotoFile.exists()) customPhotoFile.absolutePath else null

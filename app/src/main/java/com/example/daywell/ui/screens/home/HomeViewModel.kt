@@ -46,7 +46,7 @@ class HomeViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            activityRepository.seedStarterActivitiesIfEmpty()
+            activityRepository.cleanLegacyStarterHabits()
             activityRepository.deduplicateActivities()
         }
     }

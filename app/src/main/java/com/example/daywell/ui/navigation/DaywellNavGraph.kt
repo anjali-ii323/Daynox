@@ -19,6 +19,7 @@ import com.example.daywell.ui.screens.add.AddActivityViewModel
 import com.example.daywell.ui.screens.auth.AuthViewModel
 import com.example.daywell.ui.screens.auth.LoginScreen
 import com.example.daywell.ui.screens.auth.RegisterScreen
+import com.example.daywell.ui.screens.auth.SplashScreen
 import com.example.daywell.ui.screens.auth.WelcomeScreen
 import com.example.daywell.ui.screens.detail.ActivityDetailScreen
 import com.example.daywell.ui.screens.detail.ActivityDetailViewModel
@@ -38,6 +39,7 @@ interface NavEntryPoint {
 }
 
 sealed class Screen(val route: String) {
+    object Splash : Screen("splash")
     object Welcome : Screen("welcome")
     object Login : Screen("login")
     object Register : Screen("register")
@@ -63,16 +65,24 @@ fun DaywellNavGraph(
     val authRepository = navEntry.authRepository()
     val dataStoreManager = navEntry.dataStoreManager()
 
-    val currentUser by authRepository.currentUser.collectAsState()
-    val isInitiallyLoggedIn = authRepository.isUserLoggedIn()
-    val isOnboardingDone = dataStoreManager.isOnboardingCompletedSync
-    val startDest = if (isInitiallyLoggedIn || currentUser != null || isOnboardingDone) Screen.Home.route else Screen.Welcome.route
-
     NavHost(
         navController = navController,
-        startDestination = startDest,
+        startDestination = Screen.Splash.route,
         modifier = modifier
     ) {
+        // 3D Animated Splash Screen
+        composable(route = Screen.Splash.route) {
+            SplashScreen(
+                onSplashFinished = {
+                    val isLoggedIn = authRepository.isUserLoggedIn()
+                    val targetScreen = if (isLoggedIn) Screen.Home.route else Screen.Welcome.route
+                    navController.navigate(targetScreen) {
+                        popUpTo(Screen.Splash.route) { inclusive = true }
+                    }
+                }
+            )
+        }
+
         // Welcome Screen
         composable(route = Screen.Welcome.route) {
             WelcomeScreen(

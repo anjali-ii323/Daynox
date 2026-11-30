@@ -287,17 +287,21 @@ class ActivityRepository @Inject constructor(
     }
 
     suspend fun seedStarterActivitiesIfEmpty() {
+        // Strict user-first policy: Users create their own activities.
+        // Never seed or inject any hardcoded starter habits.
+    }
+
+    suspend fun cleanLegacyStarterHabits() {
         val uid = getUserId()
-        val existing = activityDao.getAllActiveActivitiesDirect(uid)
-        if (existing.isEmpty()) {
-            val now = System.currentTimeMillis()
-            val starters = listOf(
-                ActivityEntity(userId = uid, name = "Daily Reading", category = "Personal Growth", iconName = "reading", targetDaysPerWeek = 7, scheduledDaysOfWeek = "1,2,3,4,5,6,7", createdAt = now),
-                ActivityEntity(userId = uid, name = "Deep Work", category = "Personal Growth", iconName = "work", targetDaysPerWeek = 7, scheduledDaysOfWeek = "1,2,3,4,5,6,7", createdAt = now + 1),
-                ActivityEntity(userId = uid, name = "Morning Meditation", category = "Personal Growth", iconName = "meditation", targetDaysPerWeek = 7, scheduledDaysOfWeek = "1,2,3,4,5,6,7", createdAt = now + 2),
-                ActivityEntity(userId = uid, name = "Physical Training", category = "Personal Growth", iconName = "workout", targetDaysPerWeek = 7, scheduledDaysOfWeek = "1,2,3,4,5,6,7", createdAt = now + 3)
-            )
-            starters.forEach { activityDao.insertActivity(it) }
+        val starterNames = setOf("daily reading", "deep work", "morning meditation", "physical training", "dsa", "gym", "hydrate & water")
+        val active = activityDao.getAllActiveActivitiesDirect(uid)
+        for (item in active) {
+            if (starterNames.contains(item.name.trim().lowercase())) {
+                val records = activityRecordDao.getRecordsForActivityDirect(item.id, uid)
+                if (records.isEmpty()) {
+                    activityDao.deleteActivity(item.id, uid)
+                }
+            }
         }
     }
 
