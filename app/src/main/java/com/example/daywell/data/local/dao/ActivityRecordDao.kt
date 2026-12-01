@@ -46,4 +46,7 @@ interface ActivityRecordDao {
 
     @Query("DELETE FROM activity_records WHERE activityId = :activityId AND userId = :userId")
     suspend fun deleteAllRecordsForActivity(activityId: Int, userId: String)
+
+    @Query("UPDATE activity_records SET userId = :toUid WHERE userId = :fromUid")
+    suspend fun migrateRecordsUserId(fromUid: String, toUid: String)
 }

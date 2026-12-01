@@ -135,8 +135,14 @@ class DataStoreManager @Inject constructor(
 
     suspend fun saveUserProfile(name: String, email: String, uid: String = "", password: String = "") {
         dataStore.edit { preferences ->
-            preferences[KEY_USER_NAME] = name.trim()
-            preferences[KEY_USER_EMAIL] = email.trim()
+            val trimmedName = name.trim()
+            if (trimmedName.isNotEmpty()) {
+                preferences[KEY_USER_NAME] = trimmedName
+            }
+            val trimmedEmail = email.trim()
+            if (trimmedEmail.isNotEmpty()) {
+                preferences[KEY_USER_EMAIL] = trimmedEmail
+            }
             if (uid.isNotEmpty()) {
                 preferences[KEY_USER_UID] = uid
             }

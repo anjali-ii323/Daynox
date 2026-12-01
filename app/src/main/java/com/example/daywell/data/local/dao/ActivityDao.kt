@@ -40,4 +40,13 @@ interface ActivityDao {
 
     @Query("DELETE FROM activities WHERE id = :activityId AND userId = :userId")
     suspend fun deleteActivity(activityId: Int, userId: String)
+
+    @Query("SELECT DISTINCT userId FROM activities")
+    suspend fun getDistinctUserIds(): List<String>
+
+    @Query("SELECT COUNT(*) FROM activities WHERE userId = :userId")
+    suspend fun countActivitiesForUser(userId: String): Int
+
+    @Query("UPDATE activities SET userId = :toUid WHERE userId = :fromUid")
+    suspend fun migrateActivitiesUserId(fromUid: String, toUid: String)
 }

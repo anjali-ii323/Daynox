@@ -5,8 +5,11 @@ import com.example.daywell.preferences.DataStoreManager
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.UserProfileChangeRequest
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,6 +17,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -28,27 +32,107 @@ class AuthRepository @Inject constructor(
         null
     }
 
-    private val _currentUser = MutableStateFlow<User?>(null)
+    private val firestore: FirebaseFirestore? = try {
+        FirebaseFirestore.getInstance()
+    } catch (e: Exception) {
+        null
+    }
+
+    private val repoScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private val _currentUser = MutableStateFlow<User?>(buildInitialFirebaseUser())
     val currentUser: StateFlow<User?> = _currentUser.asStateFlow()
 
     init {
-        CoroutineScope(Dispatchers.IO).launch {
+        repoScope.launch {
             val isLoggedIn = dataStoreManager.isLoggedIn.first()
             val uid = dataStoreManager.userUid.first()
-            val name = dataStoreManager.userName.first()
-            val email = dataStoreManager.userEmail.first()
+            val savedName = dataStoreManager.userName.first()
+            val savedEmail = dataStoreManager.userEmail.first()
 
             val firebaseUser = if (isFirebaseConfigured()) auth?.currentUser else null
             if (firebaseUser != null) {
+                val fbEmail = firebaseUser.email ?: savedEmail
+                var resolvedName = firebaseUser.displayName?.takeIf { it.isNotBlank() }
+                    ?: savedName.takeIf {
+                        it.isNotBlank() && (savedEmail.isBlank() || savedEmail.equals(fbEmail, ignoreCase = true))
+                    }
+
+                if (resolvedName.isNullOrBlank()) {
+                    resolvedName = fetchCloudDisplayName(firebaseUser.uid)
+                }
+
+                val finalName = resolvedName?.takeIf { it.isNotBlank() }
+                    ?: fallbackNameFromEmail(fbEmail)
+
                 val user = User(
                     uid = firebaseUser.uid,
-                    email = firebaseUser.email ?: email,
-                    displayName = firebaseUser.displayName ?: name
+                    email = fbEmail,
+                    displayName = finalName
                 )
                 _currentUser.value = user
-                dataStoreManager.saveUserProfile(user.displayName, user.email, user.uid)
-            } else if (isLoggedIn && uid.isNotEmpty()) {
-                _currentUser.value = User(uid = uid, email = email, displayName = name)
+                dataStoreManager.saveUserProfile(finalName, fbEmail, firebaseUser.uid)
+
+                if (firebaseUser.displayName.isNullOrBlank() && finalName.isNotBlank()) {
+                    try {
+                        firebaseUser.updateProfile(
+                            UserProfileChangeRequest.Builder().setDisplayName(finalName).build()
+                        ).await()
+                    } catch (_: Exception) {
+                    }
+                }
+            } else if (isLoggedIn && uid.isNotEmpty() && !isFirebaseConfigured()) {
+                _currentUser.value = User(uid = uid, email = savedEmail, displayName = savedName)
+            }
+        }
+    }
+
+    private fun buildInitialFirebaseUser(): User? {
+        if (!isFirebaseConfigured()) return null
+        val fb = auth?.currentUser ?: return null
+        return User(
+            uid = fb.uid,
+            email = fb.email ?: "",
+            displayName = fb.displayName ?: ""
+        )
+    }
+
+    private fun fallbackNameFromEmail(email: String): String {
+        val prefix = email.substringBefore("@").trim()
+        return if (prefix.isNotEmpty()) {
+            prefix.replaceFirstChar { it.uppercase() }
+        } else {
+            "Member"
+        }
+    }
+
+    private suspend fun fetchCloudDisplayName(uid: String): String? {
+        if (!isFirebaseConfigured() || firestore == null) return null
+        return try {
+            withTimeoutOrNull(2500L) {
+                val doc = firestore.collection("users").document(uid).get().await()
+                doc.getString("displayName")?.takeIf { it.isNotBlank() }
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun pushCloudProfileAsync(uid: String, displayName: String, email: String) {
+        if (!isFirebaseConfigured() || firestore == null) return
+        repoScope.launch {
+            try {
+                firestore.collection("users").document(uid)
+                    .set(
+                        mapOf(
+                            "displayName" to displayName,
+                            "email" to email,
+                            "updatedAt" to System.currentTimeMillis()
+                        ),
+                        SetOptions.merge()
+                    )
+                    .await()
+            } catch (_: Exception) {
             }
         }
     }
@@ -71,47 +155,57 @@ class AuthRepository @Inject constructor(
     }
 
     fun getCurrentUserId(): String {
-        return _currentUser.value?.uid ?: (if (isFirebaseConfigured()) auth?.currentUser?.uid else null) ?: ""
+        return _currentUser.value?.uid
+            ?: (if (isFirebaseConfigured()) auth?.currentUser?.uid else null)
+            ?: ""
     }
 
     suspend fun register(name: String, email: String, password: String): Result<User> = withContext(Dispatchers.IO) {
         try {
+            val cleanName = name.trim()
+            val cleanEmail = email.trim()
+
             if (isFirebaseConfigured() && auth != null) {
                 return@withContext try {
-                    val authResult = auth.createUserWithEmailAndPassword(email.trim(), password).await()
+                    val authResult = auth.createUserWithEmailAndPassword(cleanEmail, password).await()
                     val firebaseUser = authResult.user ?: throw Exception("User creation failed.")
 
-                    // Update display name
-                    val profileUpdates = UserProfileChangeRequest.Builder()
-                        .setDisplayName(name.trim())
-                        .build()
-                    firebaseUser.updateProfile(profileUpdates).await()
+                    if (cleanName.isNotEmpty()) {
+                        val profileUpdates = UserProfileChangeRequest.Builder()
+                            .setDisplayName(cleanName)
+                            .build()
+                        try {
+                            firebaseUser.updateProfile(profileUpdates).await()
+                        } catch (_: Exception) {
+                        }
+                    }
 
+                    val finalName = cleanName.ifBlank { fallbackNameFromEmail(cleanEmail) }
                     val user = User(
                         uid = firebaseUser.uid,
-                        email = firebaseUser.email ?: email.trim(),
-                        displayName = name.trim()
+                        email = firebaseUser.email ?: cleanEmail,
+                        displayName = finalName
                     )
                     _currentUser.value = user
                     dataStoreManager.saveUserProfile(user.displayName, user.email, user.uid, password)
+                    pushCloudProfileAsync(user.uid, user.displayName, user.email)
                     Result.success(user)
                 } catch (firebaseEx: Exception) {
                     Result.failure(firebaseEx)
                 }
             }
 
-            // Local offline user creation
+            // Local offline fallback ONLY when Firebase is not configured
             val existingEmail = dataStoreManager.userEmail.first()
-            val existingUid = dataStoreManager.userUid.first()
-            if (existingEmail.isNotBlank() && existingEmail.equals(email.trim(), ignoreCase = true)) {
+            if (existingEmail.isNotBlank() && existingEmail.equals(cleanEmail, ignoreCase = true)) {
                 return@withContext Result.failure(Exception("An account with this email already exists. Please log in instead."))
             }
 
             val finalUid = "user_${UUID.randomUUID().toString().take(12)}"
             val user = User(
                 uid = finalUid,
-                email = email.trim(),
-                displayName = name.trim()
+                email = cleanEmail,
+                displayName = cleanName.ifBlank { fallbackNameFromEmail(cleanEmail) }
             )
             _currentUser.value = user
             dataStoreManager.saveUserProfile(user.displayName, user.email, user.uid, password)
@@ -123,60 +217,76 @@ class AuthRepository @Inject constructor(
 
     suspend fun login(email: String, password: String): Result<User> = withContext(Dispatchers.IO) {
         try {
+            val cleanEmail = email.trim()
+
             if (isFirebaseConfigured() && auth != null) {
                 return@withContext try {
-                    val authResult = auth.signInWithEmailAndPassword(email.trim(), password).await()
+                    val authResult = auth.signInWithEmailAndPassword(cleanEmail, password).await()
                     val firebaseUser = authResult.user ?: throw Exception("Login failed.")
+
+                    val savedName = dataStoreManager.userName.first()
+                    val savedEmail = dataStoreManager.userEmail.first()
+
+                    var resolvedName = firebaseUser.displayName?.takeIf { it.isNotBlank() }
+                    if (resolvedName.isNullOrBlank()) {
+                        resolvedName = fetchCloudDisplayName(firebaseUser.uid)
+                    }
+                    if (resolvedName.isNullOrBlank() &&
+                        savedName.isNotBlank() &&
+                        savedEmail.equals(cleanEmail, ignoreCase = true)
+                    ) {
+                        resolvedName = savedName
+                    }
+                    val finalName = resolvedName?.takeIf { it.isNotBlank() }
+                        ?: fallbackNameFromEmail(cleanEmail)
+
+                    if (firebaseUser.displayName.isNullOrBlank() && finalName.isNotBlank()) {
+                        try {
+                            firebaseUser.updateProfile(
+                                UserProfileChangeRequest.Builder().setDisplayName(finalName).build()
+                            ).await()
+                        } catch (_: Exception) {
+                        }
+                    }
 
                     val user = User(
                         uid = firebaseUser.uid,
-                        email = firebaseUser.email ?: email.trim(),
-                        displayName = firebaseUser.displayName ?: dataStoreManager.userName.first().ifBlank { "Member" }
+                        email = firebaseUser.email ?: cleanEmail,
+                        displayName = finalName
                     )
                     _currentUser.value = user
                     dataStoreManager.saveUserProfile(user.displayName, user.email, user.uid, password)
+                    pushCloudProfileAsync(user.uid, user.displayName, user.email)
                     Result.success(user)
                 } catch (firebaseEx: Exception) {
                     Result.failure(firebaseEx)
                 }
             }
 
-            // Local offline login
+            // Local offline fallback ONLY when Firebase is not configured
             val savedEmail = dataStoreManager.userEmail.first()
             val savedPassword = dataStoreManager.userPassword.first()
             val savedUid = dataStoreManager.userUid.first()
             val savedName = dataStoreManager.userName.first()
 
-            if (savedEmail.isNotBlank()) {
-                if (savedEmail.equals(email.trim(), ignoreCase = true)) {
-                    if (savedPassword.isNotEmpty() && savedPassword != password) {
-                        return@withContext Result.failure(Exception("Incorrect password."))
-                    }
-                    val user = User(
-                        uid = savedUid.ifBlank { "user_${UUID.randomUUID().toString().take(12)}" },
-                        email = savedEmail,
-                        displayName = savedName.ifBlank { "Member" }
-                    )
-                    _currentUser.value = user
-                    dataStoreManager.saveUserProfile(user.displayName, user.email, user.uid, password)
-                    Result.success(user)
-                } else {
-                    val newUid = "user_${UUID.randomUUID().toString().take(12)}"
-                    val user = User(
-                        uid = newUid,
-                        email = email.trim(),
-                        displayName = email.substringBefore("@").replaceFirstChar { it.uppercase() }
-                    )
-                    _currentUser.value = user
-                    dataStoreManager.saveUserProfile(user.displayName, user.email, user.uid, password)
-                    Result.success(user)
+            if (savedEmail.isNotBlank() && savedEmail.equals(cleanEmail, ignoreCase = true)) {
+                if (savedPassword.isNotEmpty() && savedPassword != password) {
+                    return@withContext Result.failure(Exception("Incorrect password."))
                 }
+                val user = User(
+                    uid = savedUid.ifBlank { "user_${UUID.randomUUID().toString().take(12)}" },
+                    email = savedEmail,
+                    displayName = savedName.ifBlank { fallbackNameFromEmail(savedEmail) }
+                )
+                _currentUser.value = user
+                dataStoreManager.saveUserProfile(user.displayName, user.email, user.uid, password)
+                Result.success(user)
             } else {
                 val newUid = "user_${UUID.randomUUID().toString().take(12)}"
                 val user = User(
                     uid = newUid,
-                    email = email.trim(),
-                    displayName = email.substringBefore("@").replaceFirstChar { it.uppercase() }
+                    email = cleanEmail,
+                    displayName = fallbackNameFromEmail(cleanEmail)
                 )
                 _currentUser.value = user
                 dataStoreManager.saveUserProfile(user.displayName, user.email, user.uid, password)
@@ -184,6 +294,34 @@ class AuthRepository @Inject constructor(
             }
         } catch (e: Exception) {
             Result.failure(e)
+        }
+    }
+
+    suspend fun updateUserProfile(name: String, email: String) = withContext(Dispatchers.IO) {
+        val cleanName = name.trim()
+        val cleanEmail = email.trim()
+        val currentUid = getCurrentUserId()
+
+        val existing = _currentUser.value
+        val updatedUser = User(
+            uid = currentUid.ifBlank { existing?.uid ?: "" },
+            email = cleanEmail.ifBlank { existing?.email ?: "" },
+            displayName = cleanName.ifBlank { existing?.displayName ?: "" }
+        )
+        _currentUser.value = updatedUser
+        dataStoreManager.saveUserProfile(updatedUser.displayName, updatedUser.email, updatedUser.uid)
+
+        if (isFirebaseConfigured() && auth?.currentUser != null) {
+            val fbUser = auth.currentUser!!
+            if (cleanName.isNotBlank()) {
+                try {
+                    fbUser.updateProfile(
+                        UserProfileChangeRequest.Builder().setDisplayName(cleanName).build()
+                    ).await()
+                } catch (_: Exception) {
+                }
+            }
+            pushCloudProfileAsync(fbUser.uid, updatedUser.displayName, updatedUser.email)
         }
     }
 

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.daywell.data.repository.ActivityRepository
+import com.example.daywell.data.repository.AuthRepository
 import com.example.daywell.data.repository.WordOfTheDayRepository
 import com.example.daywell.domain.model.ActivityWithStats
 import com.example.daywell.preferences.DataStoreManager
@@ -31,6 +32,7 @@ private data class ReminderSettings(
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val activityRepository: ActivityRepository,
+    private val authRepository: AuthRepository,
     private val wordOfTheDayRepository: WordOfTheDayRepository,
     private val dataStoreManager: DataStoreManager,
     @param:ApplicationContext private val context: Context
@@ -49,7 +51,7 @@ class HomeViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            activityRepository.cleanLegacyStarterHabits()
+            activityRepository.ensureUserDataSynced()
             activityRepository.deduplicateActivities()
 
             val enabled = dataStoreManager.reminderEnabled.first()
@@ -63,7 +65,12 @@ class HomeViewModel @Inject constructor(
     val uiState: StateFlow<HomeUiState> = combine(
         activityRepository.getAllActivitiesWithStats(),
         reminderSettingsFlow,
-        dataStoreManager.userName,
+        combine(
+            dataStoreManager.userName,
+            authRepository.currentUser
+        ) { storedName, currentUser ->
+            currentUser?.displayName?.takeIf { it.isNotBlank() } ?: storedName
+        },
         dataStoreManager.weekStartsOn,
         _showReminderDialog
     ) { activities, reminder, userName, weekStarts, showDialog ->

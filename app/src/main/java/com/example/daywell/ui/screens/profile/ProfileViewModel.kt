@@ -335,7 +335,7 @@ class ProfileViewModel @Inject constructor(
 
     fun saveProfile(name: String, email: String) {
         viewModelScope.launch {
-            dataStoreManager.saveUserProfile(name, email)
+            authRepository.updateUserProfile(name, email)
             _showEditDialog.update { false }
         }
     }
