@@ -158,8 +158,8 @@ fun WelcomeScreen(
                             )
                         )
                         drawCircle(
-                            color = SagePrimary.copy(alpha = 0.35f),
-                            radius = (size.minDimension - 2.dp.toPx()) / 2f,
+                            color = Color(0xFFC5D1C8),
+                            radius = (size.minDimension - 1.5.dp.toPx()) / 2f,
                             style = Stroke(width = 1.5.dp.toPx())
                         )
                     }

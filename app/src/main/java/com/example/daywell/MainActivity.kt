@@ -16,6 +16,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.core.view.WindowCompat
 import androidx.navigation.compose.rememberNavController
 import com.example.daywell.ui.navigation.DaywellNavGraph
 import com.example.daywell.ui.theme.DaywellTheme
@@ -32,8 +33,8 @@ class MainActivity : ComponentActivity() {
             splashScreenView.remove()
         }
         super.onCreate(savedInstanceState)
-        
-        // Ensure transparent system bars with dark icons matching the warm off-white background
+
+        // Ensure transparent system bars with dark icons matching the warm off-white background (#FAF9F6)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(
                 android.graphics.Color.TRANSPARENT,
@@ -44,6 +45,7 @@ class MainActivity : ComponentActivity() {
                 android.graphics.Color.TRANSPARENT
             )
         )
+        enforceLightSystemBars()
 
         setContent {
             DaywellTheme {
@@ -52,6 +54,7 @@ class MainActivity : ComponentActivity() {
                 ) { /* Result acknowledged */ }
 
                 LaunchedEffect(Unit) {
+                    enforceLightSystemBars()
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         val hasPermission = ContextCompat.checkSelfPermission(
                             this@MainActivity,
@@ -73,5 +76,18 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            enforceLightSystemBars()
+        }
+    }
+
+    private fun enforceLightSystemBars() {
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.isAppearanceLightStatusBars = true
+        controller.isAppearanceLightNavigationBars = true
     }
 }
