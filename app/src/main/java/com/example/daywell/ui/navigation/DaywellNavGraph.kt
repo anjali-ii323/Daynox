@@ -1,13 +1,18 @@
 package com.example.daywell.ui.navigation
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -43,7 +48,6 @@ interface NavEntryPoint {
 }
 
 sealed class Screen(val route: String) {
-    object Splash : Screen("splash")
     object Welcome : Screen("welcome")
     object Login : Screen("login")
     object Register : Screen("register")
@@ -69,248 +73,257 @@ fun DaywellNavGraph(
     val authRepository = navEntry.authRepository()
     val dataStoreManager = navEntry.dataStoreManager()
 
-    NavHost(
-        navController = navController,
-        startDestination = Screen.Splash.route,
-        modifier = modifier
-    ) {
-        // Splash Screen
-        composable(
-            route = Screen.Splash.route,
-            exitTransition = { fadeOut(tween(350)) }
-        ) {
+    var showSplash by rememberSaveable { mutableStateOf(true) }
+    val initialDestination = remember {
+        if (authRepository.isUserLoggedIn()) Screen.Home.route else Screen.Welcome.route
+    }
+
+    AnimatedContent(
+        targetState = showSplash,
+        modifier = modifier,
+        transitionSpec = {
+            if (!targetState) {
+                (fadeIn(animationSpec = tween(300)) +
+                    slideInVertically(animationSpec = tween(300)) { it / 24 })
+                    .togetherWith(fadeOut(animationSpec = tween(250)))
+            } else {
+                fadeIn(animationSpec = tween(250)).togetherWith(fadeOut(animationSpec = tween(250)))
+            }
+        },
+        label = "SplashToAppTransition"
+    ) { isSplashVisible ->
+        if (isSplashVisible) {
             SplashScreen(
                 onSplashFinished = {
-                    val isLoggedIn = authRepository.isUserLoggedIn()
-                    val targetScreen = if (isLoggedIn) Screen.Home.route else Screen.Welcome.route
-                    navController.navigate(targetScreen) {
-                        popUpTo(Screen.Splash.route) { inclusive = true }
-                    }
+                    showSplash = false
                 }
             )
-        }
+        } else {
+            NavHost(
+                navController = navController,
+                startDestination = initialDestination
+            ) {
+                // Welcome Screen
+                composable(
+                    route = Screen.Welcome.route,
+                    exitTransition = {
+                        slideOutOfContainer(
+                            towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                            animationSpec = tween(300)
+                        )
+                    },
+                    popEnterTransition = {
+                        slideIntoContainer(
+                            towards = AnimatedContentTransitionScope.SlideDirection.End,
+                            animationSpec = tween(300)
+                        )
+                    }
+                ) {
+                    WelcomeScreen(
+                        onGetStarted = {
+                            navController.navigate(Screen.Register.route)
+                        },
+                        onNavigateToRegister = {
+                            navController.navigate(Screen.Register.route)
+                        },
+                        onNavigateToLogin = {
+                            navController.navigate(Screen.Login.route)
+                        },
+                        onContinueAsGuest = {
+                            dataStoreManager.setOnboardingCompletedSync(true)
+                            navController.navigate(Screen.Home.route) {
+                                popUpTo(Screen.Welcome.route) { inclusive = true }
+                            }
+                        }
+                    )
+                }
 
-        // Welcome Screen
-        composable(
-            route = Screen.Welcome.route,
-            enterTransition = { fadeIn(tween(350)) },
-            exitTransition = {
-                slideOutOfContainer(
-                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                    animationSpec = tween(300)
-                )
-            },
-            popEnterTransition = {
-                slideIntoContainer(
-                    towards = AnimatedContentTransitionScope.SlideDirection.End,
-                    animationSpec = tween(300)
-                )
-            }
-        ) {
-            WelcomeScreen(
-                onGetStarted = {
-                    navController.navigate(Screen.Register.route)
-                },
-                onNavigateToRegister = {
-                    navController.navigate(Screen.Register.route)
-                },
-                onNavigateToLogin = {
-                    navController.navigate(Screen.Login.route)
-                },
-                onContinueAsGuest = {
-                    dataStoreManager.setOnboardingCompletedSync(true)
-                    navController.navigate(Screen.Home.route) {
-                        popUpTo(Screen.Welcome.route) { inclusive = true }
+                // Create Account Screen
+                composable(
+                    route = Screen.Register.route,
+                    enterTransition = {
+                        slideIntoContainer(
+                            towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                            animationSpec = tween(300)
+                        )
+                    },
+                    popExitTransition = {
+                        slideOutOfContainer(
+                            towards = AnimatedContentTransitionScope.SlideDirection.End,
+                            animationSpec = tween(300)
+                        )
                     }
+                ) {
+                    val authViewModel: AuthViewModel = hiltViewModel()
+                    RegisterScreen(
+                        viewModel = authViewModel,
+                        onNavigateBack = {
+                            navController.popBackStack()
+                        },
+                        onNavigateToLogin = {
+                            navController.navigate(Screen.Login.route) {
+                                popUpTo(Screen.Welcome.route)
+                            }
+                        },
+                        onAuthSuccess = {
+                            navController.navigate(Screen.Home.route) {
+                                popUpTo(Screen.Welcome.route) { inclusive = true }
+                            }
+                        }
+                    )
                 }
-            )
-        }
 
-        // Create Account Screen
-        composable(
-            route = Screen.Register.route,
-            enterTransition = {
-                slideIntoContainer(
-                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                    animationSpec = tween(300)
-                )
-            },
-            popExitTransition = {
-                slideOutOfContainer(
-                    towards = AnimatedContentTransitionScope.SlideDirection.End,
-                    animationSpec = tween(300)
-                )
-            }
-        ) {
-            val authViewModel: AuthViewModel = hiltViewModel()
-            RegisterScreen(
-                viewModel = authViewModel,
-                onNavigateBack = {
-                    navController.popBackStack()
-                },
-                onNavigateToLogin = {
-                    navController.navigate(Screen.Login.route) {
-                        popUpTo(Screen.Welcome.route)
+                // Login Screen
+                composable(
+                    route = Screen.Login.route,
+                    enterTransition = {
+                        slideIntoContainer(
+                            towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                            animationSpec = tween(300)
+                        )
+                    },
+                    popExitTransition = {
+                        slideOutOfContainer(
+                            towards = AnimatedContentTransitionScope.SlideDirection.End,
+                            animationSpec = tween(300)
+                        )
                     }
-                },
-                onAuthSuccess = {
-                    navController.navigate(Screen.Home.route) {
-                        popUpTo(Screen.Welcome.route) { inclusive = true }
-                    }
+                ) {
+                    val authViewModel: AuthViewModel = hiltViewModel()
+                    LoginScreen(
+                        viewModel = authViewModel,
+                        onNavigateBack = {
+                            navController.popBackStack()
+                        },
+                        onNavigateToRegister = {
+                            navController.navigate(Screen.Register.route) {
+                                popUpTo(Screen.Welcome.route)
+                            }
+                        },
+                        onAuthSuccess = {
+                            navController.navigate(Screen.Home.route) {
+                                popUpTo(Screen.Welcome.route) { inclusive = true }
+                            }
+                        }
+                    )
                 }
-            )
-        }
 
-        // Login Screen
-        composable(
-            route = Screen.Login.route,
-            enterTransition = {
-                slideIntoContainer(
-                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                    animationSpec = tween(300)
-                )
-            },
-            popExitTransition = {
-                slideOutOfContainer(
-                    towards = AnimatedContentTransitionScope.SlideDirection.End,
-                    animationSpec = tween(300)
-                )
-            }
-        ) {
-            val authViewModel: AuthViewModel = hiltViewModel()
-            LoginScreen(
-                viewModel = authViewModel,
-                onNavigateBack = {
-                    navController.popBackStack()
-                },
-                onNavigateToRegister = {
-                    navController.navigate(Screen.Register.route) {
-                        popUpTo(Screen.Welcome.route)
+                // Home Screen
+                composable(
+                    route = Screen.Home.route,
+                    exitTransition = {
+                        slideOutOfContainer(
+                            towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                            animationSpec = tween(300)
+                        )
+                    },
+                    popEnterTransition = {
+                        slideIntoContainer(
+                            towards = AnimatedContentTransitionScope.SlideDirection.End,
+                            animationSpec = tween(300)
+                        )
                     }
-                },
-                onAuthSuccess = {
-                    navController.navigate(Screen.Home.route) {
-                        popUpTo(Screen.Welcome.route) { inclusive = true }
+                ) {
+                    val homeViewModel: HomeViewModel = hiltViewModel()
+                    val profileViewModel: ProfileViewModel = hiltViewModel()
+                    HomeScreen(
+                        viewModel = homeViewModel,
+                        profileViewModel = profileViewModel,
+                        onNavigateToDetail = { activityId ->
+                            navController.navigate(Screen.ActivityDetail.createRoute(activityId))
+                        },
+                        onNavigateToAdd = {
+                            navController.navigate(Screen.AddActivity.route)
+                        },
+                        onLogout = {
+                            navController.navigate(Screen.Welcome.route) {
+                                popUpTo(0) { inclusive = true }
+                            }
+                        }
+                    )
+                }
+
+                // Activity Detail Screen
+                composable(
+                    route = Screen.ActivityDetail.route,
+                    arguments = listOf(
+                        navArgument("activityId") { type = NavType.IntType }
+                    ),
+                    enterTransition = {
+                        slideIntoContainer(
+                            towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                            animationSpec = tween(300)
+                        )
+                    },
+                    exitTransition = {
+                        slideOutOfContainer(
+                            towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                            animationSpec = tween(300)
+                        )
+                    },
+                    popEnterTransition = {
+                        slideIntoContainer(
+                            towards = AnimatedContentTransitionScope.SlideDirection.End,
+                            animationSpec = tween(300)
+                        )
+                    },
+                    popExitTransition = {
+                        slideOutOfContainer(
+                            towards = AnimatedContentTransitionScope.SlideDirection.End,
+                            animationSpec = tween(300)
+                        )
                     }
+                ) {
+                    val detailViewModel: ActivityDetailViewModel = hiltViewModel()
+                    ActivityDetailScreen(
+                        viewModel = detailViewModel,
+                        onNavigateBack = {
+                            navController.popBackStack()
+                        }
+                    )
                 }
-            )
-        }
 
-        // Home Screen
-        composable(
-            route = Screen.Home.route,
-            enterTransition = { fadeIn(tween(350)) },
-            exitTransition = {
-                slideOutOfContainer(
-                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                    animationSpec = tween(300)
-                )
-            },
-            popEnterTransition = {
-                slideIntoContainer(
-                    towards = AnimatedContentTransitionScope.SlideDirection.End,
-                    animationSpec = tween(300)
-                )
-            }
-        ) {
-            val homeViewModel: HomeViewModel = hiltViewModel()
-            val profileViewModel: ProfileViewModel = hiltViewModel()
-            HomeScreen(
-                viewModel = homeViewModel,
-                profileViewModel = profileViewModel,
-                onNavigateToDetail = { activityId ->
-                    navController.navigate(Screen.ActivityDetail.createRoute(activityId))
-                },
-                onNavigateToAdd = {
-                    navController.navigate(Screen.AddActivity.route)
-                },
-                onLogout = {
-                    navController.navigate(Screen.Welcome.route) {
-                        popUpTo(0) { inclusive = true }
+                // Add Activity Screen
+                composable(
+                    route = Screen.AddActivity.route,
+                    enterTransition = {
+                        slideIntoContainer(
+                            towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                            animationSpec = tween(300)
+                        )
+                    },
+                    exitTransition = {
+                        slideOutOfContainer(
+                            towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                            animationSpec = tween(300)
+                        )
+                    },
+                    popEnterTransition = {
+                        slideIntoContainer(
+                            towards = AnimatedContentTransitionScope.SlideDirection.End,
+                            animationSpec = tween(300)
+                        )
+                    },
+                    popExitTransition = {
+                        slideOutOfContainer(
+                            towards = AnimatedContentTransitionScope.SlideDirection.End,
+                            animationSpec = tween(300)
+                        )
                     }
+                ) {
+                    val addViewModel: AddActivityViewModel = hiltViewModel()
+                    AddActivityScreen(
+                        viewModel = addViewModel,
+                        onNavigateBack = {
+                            navController.popBackStack()
+                        },
+                        onActivityCreated = { newId ->
+                            navController.popBackStack()
+                            navController.navigate(Screen.ActivityDetail.createRoute(newId.toInt()))
+                        }
+                    )
                 }
-            )
-        }
-
-        // Activity Detail Screen
-        composable(
-            route = Screen.ActivityDetail.route,
-            arguments = listOf(
-                navArgument("activityId") { type = NavType.IntType }
-            ),
-            enterTransition = {
-                slideIntoContainer(
-                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                    animationSpec = tween(300)
-                )
-            },
-            exitTransition = {
-                slideOutOfContainer(
-                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                    animationSpec = tween(300)
-                )
-            },
-            popEnterTransition = {
-                slideIntoContainer(
-                    towards = AnimatedContentTransitionScope.SlideDirection.End,
-                    animationSpec = tween(300)
-                )
-            },
-            popExitTransition = {
-                slideOutOfContainer(
-                    towards = AnimatedContentTransitionScope.SlideDirection.End,
-                    animationSpec = tween(300)
-                )
             }
-        ) {
-            val detailViewModel: ActivityDetailViewModel = hiltViewModel()
-            ActivityDetailScreen(
-                viewModel = detailViewModel,
-                onNavigateBack = {
-                    navController.popBackStack()
-                }
-            )
-        }
-
-        // Add Activity Screen
-        composable(
-            route = Screen.AddActivity.route,
-            enterTransition = {
-                slideIntoContainer(
-                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                    animationSpec = tween(300)
-                )
-            },
-            exitTransition = {
-                slideOutOfContainer(
-                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                    animationSpec = tween(300)
-                )
-            },
-            popEnterTransition = {
-                slideIntoContainer(
-                    towards = AnimatedContentTransitionScope.SlideDirection.End,
-                    animationSpec = tween(300)
-                )
-            },
-            popExitTransition = {
-                slideOutOfContainer(
-                    towards = AnimatedContentTransitionScope.SlideDirection.End,
-                    animationSpec = tween(300)
-                )
-            }
-        ) {
-            val addViewModel: AddActivityViewModel = hiltViewModel()
-            AddActivityScreen(
-                viewModel = addViewModel,
-                onNavigateBack = {
-                    navController.popBackStack()
-                },
-                onActivityCreated = { newId ->
-                    navController.popBackStack()
-                    navController.navigate(Screen.ActivityDetail.createRoute(newId.toInt()))
-                }
-            )
         }
     }
 }

@@ -15,9 +15,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,7 +25,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.AddAPhoto
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.outlined.BarChart
@@ -34,26 +33,22 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PhotoLibrary
-import androidx.compose.ui.platform.LocalContext
-import androidx.core.content.FileProvider
-import com.example.daywell.ui.theme.BotanicalTint
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -66,13 +61,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
 import coil.compose.AsyncImage
 import com.example.daywell.domain.model.ActivityRecord
 import com.example.daywell.domain.model.ActivityWithStats
 import com.example.daywell.ui.components.MonthlyPhotoCalendar
+import com.example.daywell.ui.theme.BotanicalTint
 import com.example.daywell.ui.theme.CharcoalDark
 import com.example.daywell.ui.theme.CharcoalMedium
 import com.example.daywell.ui.theme.CharcoalMuted
@@ -97,7 +96,8 @@ fun ActivityDetailScreen(
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    var menuExpanded by remember { mutableStateOf(false) }
+    var showOptionsSheet by remember { mutableStateOf(false) }
+    val optionsSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     val context = LocalContext.current
     val proofCameraTempFile = remember { File(context.cacheDir, "proof_camera_temp.jpg") }
@@ -151,56 +151,12 @@ fun ActivityDetailScreen(
                     }
                 },
                 actions = {
-                    // Three-line menu containing exactly: Weekly Plan, Streak Insights, Edit Activity
-                    IconButton(onClick = { menuExpanded = true }) {
+                    // Top-right ☰ menu button opening options ModalBottomSheet
+                    IconButton(onClick = { showOptionsSheet = true }) {
                         Icon(
                             imageVector = Icons.Default.Menu,
-                            contentDescription = "Menu Options",
+                            contentDescription = "Activity Options",
                             tint = CharcoalDark
-                        )
-                    }
-
-                    DropdownMenu(
-                        expanded = menuExpanded,
-                        onDismissRequest = { menuExpanded = false },
-                        containerColor = WarmCardSurface,
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    "Weekly Plan",
-                                    style = MaterialTheme.typography.bodyMedium.copy(color = CharcoalDark)
-                                )
-                            },
-                            onClick = {
-                                menuExpanded = false
-                                viewModel.showDialog(DetailDialog.WEEKLY_PLAN)
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    "Streak Insights",
-                                    style = MaterialTheme.typography.bodyMedium.copy(color = CharcoalDark)
-                                )
-                            },
-                            onClick = {
-                                menuExpanded = false
-                                viewModel.showDialog(DetailDialog.STREAK_INSIGHTS)
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    "Edit Activity",
-                                    style = MaterialTheme.typography.bodyMedium.copy(color = CharcoalDark)
-                                )
-                            },
-                            onClick = {
-                                menuExpanded = false
-                                viewModel.showDialog(DetailDialog.EDIT_ACTIVITY)
-                            }
                         )
                     }
                 },
@@ -262,13 +218,42 @@ fun ActivityDetailScreen(
                         }
                     )
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(24.dp))
+                }
+            }
+        }
 
-                    // 4. Three main options rows (Matching Image 3)
+        // Top-right ☰ Menu ModalBottomSheet
+        if (showOptionsSheet) {
+            ModalBottomSheet(
+                onDismissRequest = { showOptionsSheet = false },
+                sheetState = optionsSheetState,
+                containerColor = WarmCardSurface,
+                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 20.dp)
+                        .padding(bottom = 22.dp)
+                ) {
+                    Text(
+                        text = "Activity Options",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            color = CharcoalMuted,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 12.sp
+                        ),
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)
+                    )
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = WarmCardSurface),
+                        colors = CardDefaults.cardColors(containerColor = OffWhiteBackground),
                         border = BorderStroke(1.dp, SubtleBorder),
                         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                     ) {
@@ -276,7 +261,10 @@ fun ActivityDetailScreen(
                             DetailOptionRow(
                                 icon = Icons.Outlined.CalendarMonth,
                                 title = "Weekly Plan",
-                                onClick = { viewModel.showDialog(DetailDialog.WEEKLY_PLAN) }
+                                onClick = {
+                                    showOptionsSheet = false
+                                    viewModel.showDialog(DetailDialog.WEEKLY_PLAN)
+                                }
                             )
 
                             Surface(
@@ -290,7 +278,10 @@ fun ActivityDetailScreen(
                             DetailOptionRow(
                                 icon = Icons.Outlined.BarChart,
                                 title = "Streak Insights",
-                                onClick = { viewModel.showDialog(DetailDialog.STREAK_INSIGHTS) }
+                                onClick = {
+                                    showOptionsSheet = false
+                                    viewModel.showDialog(DetailDialog.STREAK_INSIGHTS)
+                                }
                             )
 
                             Surface(
@@ -304,12 +295,13 @@ fun ActivityDetailScreen(
                             DetailOptionRow(
                                 icon = Icons.Outlined.Edit,
                                 title = "Edit Activity",
-                                onClick = { viewModel.showDialog(DetailDialog.EDIT_ACTIVITY) }
+                                onClick = {
+                                    showOptionsSheet = false
+                                    viewModel.showDialog(DetailDialog.EDIT_ACTIVITY)
+                                }
                             )
                         }
                     }
-
-                    Spacer(modifier = Modifier.height(30.dp))
                 }
             }
         }
@@ -387,14 +379,14 @@ private fun ActivityDetailHeader(stats: ActivityWithStats) {
 
         Spacer(modifier = Modifier.width(16.dp))
 
-        // Title and Streak counters in 2 columns (Matching Image 3)
+        // Title and Streak counters in 2 columns (Lighter typography matching Today screen)
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = displayName,
                 style = MaterialTheme.typography.headlineMedium.copy(
                     color = CharcoalDark,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 22.sp
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 20.sp
                 )
             )
 
@@ -411,9 +403,9 @@ private fun ActivityDetailHeader(stats: ActivityWithStats) {
                     Text(
                         text = "${stats.currentStreak} ${if (stats.currentStreak == 1) "day" else "days"}",
                         style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.Medium,
                             color = CharcoalDark,
-                            fontSize = 14.sp
+                            fontSize = 15.sp
                         )
                     )
                 }
@@ -435,9 +427,9 @@ private fun ActivityDetailHeader(stats: ActivityWithStats) {
                     Text(
                         text = "${stats.longestStreak} ${if (stats.longestStreak == 1) "day" else "days"}",
                         style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.Medium,
                             color = CharcoalDark,
-                            fontSize = 14.sp
+                            fontSize = 15.sp
                         )
                     )
                 }
@@ -579,6 +571,8 @@ private fun SelectedDateCard(
                 }
                 Text(
                     text = statusText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodySmall.copy(
                         color = when {
                             isCompleted -> CompletedGreen
@@ -590,15 +584,26 @@ private fun SelectedDateCard(
                 )
             }
 
-            // Action Button: View Photo / Mark toggle / Read-only badge
+            // Action Button: Compact View Photo pill / Mark toggle / Read-only badge
             if (photoUri != null && File(photoUri).exists()) {
-                OutlinedButton(
-                    onClick = { onViewPhoto(photoUri) },
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, SubtleBorder),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = CharcoalDark)
+                Spacer(modifier = Modifier.width(8.dp))
+                Surface(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable { onViewPhoto(photoUri) },
+                    shape = RoundedCornerShape(50),
+                    color = BotanicalTint
                 ) {
-                    Text("View Photo", fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    Text(
+                        text = "View Photo",
+                        maxLines = 1,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            color = SagePrimary,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 12.sp
+                        ),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                    )
                 }
             } else if (isToday) {
                 Button(

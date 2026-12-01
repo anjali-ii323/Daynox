@@ -8,7 +8,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -39,8 +38,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -58,7 +55,6 @@ import com.example.daywell.ui.theme.CharcoalMedium
 import com.example.daywell.ui.theme.CharcoalMuted
 import com.example.daywell.ui.theme.OffWhiteBackground
 import com.example.daywell.ui.theme.SagePrimary
-import com.example.daywell.ui.theme.SubtleBorder
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -74,48 +70,48 @@ fun WelcomeScreen(
 ) {
     // Staggered editorial entrance animations
     val heroAlpha = remember { Animatable(0f) }
-    val heroScale = remember { Animatable(0.93f) }
-    val heroOffsetY = remember { Animatable(14f) }
+    val heroScale = remember { Animatable(0.95f) }
+    val heroOffsetY = remember { Animatable(12f) }
 
     val textAlpha = remember { Animatable(0f) }
-    val textOffsetY = remember { Animatable(14f) }
+    val textOffsetY = remember { Animatable(12f) }
     val ruleWidth = remember { Animatable(0f) }
 
     val actionsAlpha = remember { Animatable(0f) }
-    val actionsOffsetY = remember { Animatable(20f) }
+    val actionsOffsetY = remember { Animatable(18f) }
 
     LaunchedEffect(Unit) {
         launch {
-            heroAlpha.animateTo(1f, tween(500, easing = FastOutSlowInEasing))
+            heroAlpha.animateTo(1f, tween(400, easing = FastOutSlowInEasing))
         }
         launch {
-            heroScale.animateTo(1f, tween(650, easing = WelcomeEaseOut))
+            heroScale.animateTo(1f, tween(550, easing = WelcomeEaseOut))
         }
         launch {
-            heroOffsetY.animateTo(0f, tween(650, easing = WelcomeEaseOut))
+            heroOffsetY.animateTo(0f, tween(550, easing = WelcomeEaseOut))
+        }
+
+        delay(100)
+        launch {
+            textAlpha.animateTo(1f, tween(450, easing = WelcomeEaseOut))
+        }
+        launch {
+            textOffsetY.animateTo(0f, tween(500, easing = WelcomeEaseOut))
+        }
+        launch {
+            ruleWidth.animateTo(32f, tween(400, easing = WelcomeEaseOut))
         }
 
         delay(120)
         launch {
-            textAlpha.animateTo(1f, tween(500, easing = WelcomeEaseOut))
+            actionsAlpha.animateTo(1f, tween(450, easing = WelcomeEaseOut))
         }
         launch {
-            textOffsetY.animateTo(0f, tween(550, easing = WelcomeEaseOut))
-        }
-        launch {
-            ruleWidth.animateTo(32f, tween(450, easing = WelcomeEaseOut))
-        }
-
-        delay(140)
-        launch {
-            actionsAlpha.animateTo(1f, tween(500, easing = WelcomeEaseOut))
-        }
-        launch {
-            actionsOffsetY.animateTo(0f, tween(550, easing = WelcomeEaseOut))
+            actionsOffsetY.animateTo(0f, tween(500, easing = WelcomeEaseOut))
         }
     }
 
-    // Subtle, poised radial halo breath behind the static logo mark
+    // Subtle radial halo behind the clean Bunny + Checkmark mark
     val infiniteTransition = rememberInfiniteTransition(label = "AmbientHalo")
     val haloAlpha by infiniteTransition.animateFloat(
         initialValue = 0.06f,
@@ -152,7 +148,6 @@ fun WelcomeScreen(
                     modifier = Modifier.size(164.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    // Ambient botanical glow & subtle guide ring
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         drawCircle(
                             brush = Brush.radialGradient(
@@ -164,40 +159,25 @@ fun WelcomeScreen(
                             )
                         )
                         drawCircle(
-                            color = SagePrimary.copy(alpha = 0.12f),
-                            radius = size.minDimension * 0.45f,
-                            style = Stroke(width = 1.dp.toPx())
+                            color = SagePrimary.copy(alpha = 0.35f),
+                            radius = (size.minDimension - 2.dp.toPx()) / 2f,
+                            style = Stroke(width = 1.5.dp.toPx())
                         )
                     }
 
-                    Surface(
+                    Image(
+                        painter = painterResource(id = R.drawable.splash_bunny_foreground),
+                        contentDescription = "Daynox App Logo",
                         modifier = Modifier
-                            .size(116.dp)
+                            .size(156.dp)
                             .graphicsLayer {
                                 this.alpha = heroAlpha.value
                                 this.scaleX = heroScale.value
                                 this.scaleY = heroScale.value
                                 this.translationY = heroOffsetY.value
-                            }
-                            .shadow(
-                                elevation = 12.dp,
-                                shape = RoundedCornerShape(30.dp),
-                                spotColor = CharcoalDark.copy(alpha = 0.15f),
-                                ambientColor = SagePrimary.copy(alpha = 0.08f)
-                            ),
-                        shape = RoundedCornerShape(30.dp),
-                        color = Color.White,
-                        border = BorderStroke(1.dp, SubtleBorder)
-                    ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.app_logo),
-                            contentDescription = "Daynox App Logo",
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .clip(RoundedCornerShape(30.dp)),
-                            contentScale = ContentScale.Crop
-                        )
-                    }
+                            },
+                        contentScale = ContentScale.Fit
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(22.dp))

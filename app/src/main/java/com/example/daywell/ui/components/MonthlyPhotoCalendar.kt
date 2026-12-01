@@ -2,18 +2,19 @@ package com.example.daywell.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -30,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -39,10 +41,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.daywell.domain.model.ActivityRecord
 import com.example.daywell.ui.theme.CharcoalDark
-import com.example.daywell.ui.theme.CharcoalMedium
 import com.example.daywell.ui.theme.CharcoalMuted
-import com.example.daywell.ui.theme.CompletedGreen
-import com.example.daywell.ui.theme.SageContainer
 import com.example.daywell.ui.theme.SagePrimary
 import com.example.daywell.ui.theme.SubtleBorder
 import com.example.daywell.ui.theme.WarmBeigeSurface
@@ -74,7 +73,7 @@ fun MonthlyPhotoCalendar(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 14.dp)
+                .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 14.dp)
         ) {
             // Month Navigation Header
             Row(
@@ -117,7 +116,7 @@ fun MonthlyPhotoCalendar(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Day of Week Header: Sun, Mon, Tue, Wed, Thu, Fri, Sat (matching Image 3)
+            // Day of Week Header: Sun, Mon, Tue, Wed, Thu, Fri, Sat
             val daysOfWeek = listOf(
                 DayOfWeek.SUNDAY,
                 DayOfWeek.MONDAY,
@@ -151,18 +150,20 @@ fun MonthlyPhotoCalendar(
             // Calendar Grid Calculations starting from Sunday
             val firstOfMonth = currentMonth.atDay(1)
             val daysInMonth = currentMonth.lengthOfMonth()
-            // DayOfWeek: Mon=1..Sun=7 -> Sunday = 0, Monday = 1...
             val startDayOfWeek = firstOfMonth.dayOfWeek.value % 7
             val totalCells = ((startDayOfWeek + daysInMonth + 6) / 7) * 7
 
             Column(
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 var cellIndex = 0
                 while (cellIndex < totalCells) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(44.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         for (i in 0 until 7) {
                             val dayNumber = cellIndex - startDayOfWeek + 1
@@ -177,7 +178,7 @@ fun MonthlyPhotoCalendar(
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .aspectRatio(0.85f),
+                                        .height(44.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     CalendarPhotoDayCell(
@@ -190,7 +191,7 @@ fun MonthlyPhotoCalendar(
                                     )
                                 }
                             } else {
-                                // Previous or next month day placeholder
+                                // Previous or next month day placeholder (uniform 44.dp row height)
                                 val placeholderDay = if (dayNumber <= 0) {
                                     val prevMonth = currentMonth.minusMonths(1)
                                     prevMonth.lengthOfMonth() + dayNumber
@@ -200,16 +201,15 @@ fun MonthlyPhotoCalendar(
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .aspectRatio(0.85f),
-                                    contentAlignment = Alignment.TopCenter
+                                        .height(44.dp),
+                                    contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = "$placeholderDay",
                                         style = MaterialTheme.typography.bodySmall.copy(
                                             color = CharcoalMuted.copy(alpha = 0.35f),
-                                            fontSize = 11.sp
-                                        ),
-                                        modifier = Modifier.padding(top = 4.dp)
+                                            fontSize = 12.sp
+                                        )
                                     )
                                 }
                             }
@@ -232,68 +232,103 @@ fun CalendarPhotoDayCell(
     onClick: () -> Unit
 ) {
     val hasValidPhoto = photoUri != null && File(photoUri).exists()
+    val tileShape = RoundedCornerShape(10.dp)
 
-    Surface(
-        modifier = Modifier
-            .fillMaxSize()
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(10.dp),
-        color = if (isSelected) WarmBeigeSurface else Color.Transparent,
-        border = if (isSelected) BorderStroke(1.5.dp, SagePrimary) else if (isToday) BorderStroke(1.dp, SubtleBorder) else null
-    ) {
-        Column(
+    if (hasValidPhoto) {
+        // Full-bleed rounded photo tile (38.dp x 44.dp, 10.dp radius, 1.5.dp #3D5A45 border)
+        Box(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(2.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
+                .width(38.dp)
+                .height(44.dp)
+                .clip(tileShape)
+                .border(
+                    width = 1.5.dp,
+                    color = SagePrimary,
+                    shape = tileShape
+                )
+                .clickable(onClick = onClick)
         ) {
-            // Day number
-            if (isCompleted && !hasValidPhoto) {
-                // Completed without photo: sage circle around day number (matching Image 3, day 18)
-                Box(
-                    modifier = Modifier
-                        .size(22.dp)
-                        .clip(CircleShape)
-                        .background(SagePrimary),
-                    contentAlignment = Alignment.Center
-                ) {
+            AsyncImage(
+                model = File(photoUri!!),
+                contentDescription = "Day $dayNumber proof photo",
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+
+            // Subtle top scrim for crisp white date legibility
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(22.dp)
+                    .align(Alignment.TopCenter)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color.Black.copy(alpha = 0.42f),
+                                Color.Transparent
+                            )
+                        )
+                    )
+            )
+
+            Text(
+                text = "$dayNumber",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White,
+                    fontSize = 12.sp
+                ),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 3.dp)
+            )
+        }
+    } else {
+        Surface(
+            modifier = Modifier
+                .width(38.dp)
+                .height(44.dp)
+                .clip(tileShape)
+                .clickable(onClick = onClick),
+            shape = tileShape,
+            color = if (isSelected) WarmBeigeSurface else Color.Transparent,
+            border = when {
+                isSelected -> BorderStroke(1.5.dp, SagePrimary)
+                isToday -> BorderStroke(1.dp, SubtleBorder)
+                else -> null
+            }
+        ) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                if (isCompleted) {
+                    Box(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .clip(CircleShape)
+                            .background(SagePrimary),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "$dayNumber",
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White,
+                                fontSize = 12.sp
+                            )
+                        )
+                    }
+                } else {
                     Text(
                         text = "$dayNumber",
                         style = MaterialTheme.typography.bodySmall.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color.White,
-                            fontSize = 11.sp
+                            fontWeight = if (isSelected || isToday) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (isToday) SagePrimary else CharcoalDark,
+                            fontSize = 12.sp
                         )
                     )
                 }
-            } else {
-                Text(
-                    text = "$dayNumber",
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontWeight = if (isSelected || isToday) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (isToday) SagePrimary else CharcoalDark,
-                        fontSize = 11.sp
-                    ),
-                    modifier = Modifier.padding(top = 2.dp)
-                )
-            }
-
-            // Thumbnail Image if photo proof exists (matching Image 3!)
-            if (hasValidPhoto) {
-                AsyncImage(
-                    model = File(photoUri!!),
-                    contentDescription = null,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .padding(horizontal = 2.dp, vertical = 2.dp)
-                        .clip(RoundedCornerShape(6.dp)),
-                    contentScale = ContentScale.Crop
-                )
-            } else {
-                Spacer(modifier = Modifier.height(2.dp))
             }
         }
     }
