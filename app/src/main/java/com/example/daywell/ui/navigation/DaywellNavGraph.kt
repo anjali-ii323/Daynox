@@ -2,6 +2,8 @@ package com.example.daywell.ui.navigation
 
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -72,8 +74,11 @@ fun DaywellNavGraph(
         startDestination = Screen.Splash.route,
         modifier = modifier
     ) {
-        // 3D Animated Splash Screen
-        composable(route = Screen.Splash.route) {
+        // Splash Screen
+        composable(
+            route = Screen.Splash.route,
+            exitTransition = { fadeOut(tween(350)) }
+        ) {
             SplashScreen(
                 onSplashFinished = {
                     val isLoggedIn = authRepository.isUserLoggedIn()
@@ -86,7 +91,22 @@ fun DaywellNavGraph(
         }
 
         // Welcome Screen
-        composable(route = Screen.Welcome.route) {
+        composable(
+            route = Screen.Welcome.route,
+            enterTransition = { fadeIn(tween(350)) },
+            exitTransition = {
+                slideOutOfContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                    animationSpec = tween(300)
+                )
+            },
+            popEnterTransition = {
+                slideIntoContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.End,
+                    animationSpec = tween(300)
+                )
+            }
+        ) {
             WelcomeScreen(
                 onGetStarted = {
                     navController.navigate(Screen.Register.route)
@@ -107,7 +127,21 @@ fun DaywellNavGraph(
         }
 
         // Create Account Screen
-        composable(route = Screen.Register.route) {
+        composable(
+            route = Screen.Register.route,
+            enterTransition = {
+                slideIntoContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                    animationSpec = tween(300)
+                )
+            },
+            popExitTransition = {
+                slideOutOfContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.End,
+                    animationSpec = tween(300)
+                )
+            }
+        ) {
             val authViewModel: AuthViewModel = hiltViewModel()
             RegisterScreen(
                 viewModel = authViewModel,
@@ -128,7 +162,21 @@ fun DaywellNavGraph(
         }
 
         // Login Screen
-        composable(route = Screen.Login.route) {
+        composable(
+            route = Screen.Login.route,
+            enterTransition = {
+                slideIntoContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                    animationSpec = tween(300)
+                )
+            },
+            popExitTransition = {
+                slideOutOfContainer(
+                    towards = AnimatedContentTransitionScope.SlideDirection.End,
+                    animationSpec = tween(300)
+                )
+            }
+        ) {
             val authViewModel: AuthViewModel = hiltViewModel()
             LoginScreen(
                 viewModel = authViewModel,
@@ -151,6 +199,7 @@ fun DaywellNavGraph(
         // Home Screen
         composable(
             route = Screen.Home.route,
+            enterTransition = { fadeIn(tween(350)) },
             exitTransition = {
                 slideOutOfContainer(
                     towards = AnimatedContentTransitionScope.SlideDirection.Start,

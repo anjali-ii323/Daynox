@@ -1,18 +1,21 @@
 package com.example.daywell.ui.screens.auth
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,13 +34,16 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -52,7 +58,11 @@ import com.example.daywell.ui.theme.CharcoalMedium
 import com.example.daywell.ui.theme.CharcoalMuted
 import com.example.daywell.ui.theme.OffWhiteBackground
 import com.example.daywell.ui.theme.SagePrimary
-import com.example.daywell.ui.theme.StreakGold
+import com.example.daywell.ui.theme.SubtleBorder
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+private val WelcomeEaseOut = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
 @Composable
 fun WelcomeScreen(
@@ -62,204 +72,260 @@ fun WelcomeScreen(
     onContinueAsGuest: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    // 3D breathing and subtle dynamic tilt animation
-    val infiniteTransition = rememberInfiniteTransition(label = "3DLogoAnim")
-    
-    val scale by infiniteTransition.animateFloat(
-        initialValue = 0.98f,
-        targetValue = 1.04f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "LogoScale"
-    )
+    // Staggered editorial entrance animations
+    val heroAlpha = remember { Animatable(0f) }
+    val heroScale = remember { Animatable(0.93f) }
+    val heroOffsetY = remember { Animatable(14f) }
 
-    val rotationY by infiniteTransition.animateFloat(
-        initialValue = -8f,
-        targetValue = 8f,
+    val textAlpha = remember { Animatable(0f) }
+    val textOffsetY = remember { Animatable(14f) }
+    val ruleWidth = remember { Animatable(0f) }
+
+    val actionsAlpha = remember { Animatable(0f) }
+    val actionsOffsetY = remember { Animatable(20f) }
+
+    LaunchedEffect(Unit) {
+        launch {
+            heroAlpha.animateTo(1f, tween(500, easing = FastOutSlowInEasing))
+        }
+        launch {
+            heroScale.animateTo(1f, tween(650, easing = WelcomeEaseOut))
+        }
+        launch {
+            heroOffsetY.animateTo(0f, tween(650, easing = WelcomeEaseOut))
+        }
+
+        delay(120)
+        launch {
+            textAlpha.animateTo(1f, tween(500, easing = WelcomeEaseOut))
+        }
+        launch {
+            textOffsetY.animateTo(0f, tween(550, easing = WelcomeEaseOut))
+        }
+        launch {
+            ruleWidth.animateTo(32f, tween(450, easing = WelcomeEaseOut))
+        }
+
+        delay(140)
+        launch {
+            actionsAlpha.animateTo(1f, tween(500, easing = WelcomeEaseOut))
+        }
+        launch {
+            actionsOffsetY.animateTo(0f, tween(550, easing = WelcomeEaseOut))
+        }
+    }
+
+    // Subtle, poised radial halo breath behind the static logo mark
+    val infiniteTransition = rememberInfiniteTransition(label = "AmbientHalo")
+    val haloAlpha by infiniteTransition.animateFloat(
+        initialValue = 0.06f,
+        targetValue = 0.12f,
         animationSpec = infiniteRepeatable(
             animation = tween(3600, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
-        label = "LogoRotationY"
+        label = "HaloAlpha"
     )
 
-    val rotationX by infiniteTransition.animateFloat(
-        initialValue = 6f,
-        targetValue = -6f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(4200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "LogoRotationX"
-    )
-
-    val dynamicElevation by infiniteTransition.animateFloat(
-        initialValue = 10f,
-        targetValue = 22f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "LogoShadow"
-    )
-
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(OffWhiteBackground)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(horizontal = 28.dp, vertical = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween
+    Surface(
+        modifier = modifier.fillMaxSize(),
+        color = OffWhiteBackground
     ) {
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // Center Mascot + Daynox Typography + Tagline
         Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally
+            modifier = Modifier
+                .fillMaxSize()
+                .background(OffWhiteBackground)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 28.dp, vertical = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Official Daynox App Logo with 3D Depth & Perspective
-            Surface(
-                modifier = Modifier
-                    .size(140.dp)
-                    .graphicsLayer {
-                        this.scaleX = scale
-                        this.scaleY = scale
-                        this.rotationX = rotationX
-                        this.rotationY = rotationY
-                        this.cameraDistance = 16f * density
-                    }
-                    .shadow(
-                        elevation = dynamicElevation.dp,
-                        shape = RoundedCornerShape(36.dp),
-                        spotColor = SagePrimary.copy(alpha = 0.45f),
-                        ambientColor = CharcoalDark.copy(alpha = 0.15f)
-                    ),
-                shape = RoundedCornerShape(36.dp),
-                color = Color.White,
-                border = BorderStroke(
-                    2.dp,
-                    Brush.linearGradient(
-                        listOf(
-                            SagePrimary.copy(alpha = 0.35f),
-                            Color.White,
-                            StreakGold.copy(alpha = 0.35f)
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Center Brand Identity + Clean Unboxed Tagline
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box(
+                    modifier = Modifier.size(164.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    // Ambient botanical glow & subtle guide ring
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    SagePrimary.copy(alpha = haloAlpha),
+                                    BotanicalTint.copy(alpha = haloAlpha * 1.4f),
+                                    Color.Transparent
+                                )
+                            )
                         )
-                    )
-                )
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.app_logo),
-                    contentDescription = "Daynox App Logo",
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(RoundedCornerShape(36.dp)),
-                    contentScale = ContentScale.Crop
-                )
-            }
+                        drawCircle(
+                            color = SagePrimary.copy(alpha = 0.12f),
+                            radius = size.minDimension * 0.45f,
+                            style = Stroke(width = 1.dp.toPx())
+                        )
+                    }
 
-            Spacer(modifier = Modifier.height(24.dp))
+                    Surface(
+                        modifier = Modifier
+                            .size(116.dp)
+                            .graphicsLayer {
+                                this.alpha = heroAlpha.value
+                                this.scaleX = heroScale.value
+                                this.scaleY = heroScale.value
+                                this.translationY = heroOffsetY.value
+                            }
+                            .shadow(
+                                elevation = 12.dp,
+                                shape = RoundedCornerShape(30.dp),
+                                spotColor = CharcoalDark.copy(alpha = 0.15f),
+                                ambientColor = SagePrimary.copy(alpha = 0.08f)
+                            ),
+                        shape = RoundedCornerShape(30.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.dp, SubtleBorder)
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.app_logo),
+                            contentDescription = "Daynox App Logo",
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(30.dp)),
+                            contentScale = ContentScale.Crop
+                        )
+                    }
+                }
 
-            // Bold Daynox Typography
-            Text(
-                text = "DAYNOX",
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    color = CharcoalDark,
-                    letterSpacing = 6.sp,
-                    fontSize = 30.sp
-                )
-            )
+                Spacer(modifier = Modifier.height(22.dp))
 
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Official Tagline Badge: "Own your day."
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = BotanicalTint,
-                border = BorderStroke(1.dp, SagePrimary.copy(alpha = 0.25f))
-            ) {
-                Text(
-                    text = "Own your day.",
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        color = SagePrimary,
-                        fontSize = 14.sp,
-                        letterSpacing = 2.sp,
-                        fontWeight = FontWeight.SemiBold
-                    ),
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 7.dp)
-                )
-            }
-        }
-
-        // Primary Actions
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Button(
-                onClick = onGetStarted,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = SagePrimary),
-                shape = RoundedCornerShape(28.dp),
-                elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 0.dp)
-            ) {
-                Text(
-                    text = "Get Started",
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFFFAF9F6), // Warm cream text
-                        fontSize = 16.sp,
-                        letterSpacing = 0.5.sp
-                    )
-                )
-            }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-                Text(
-                    text = "Already have an account?",
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        color = CharcoalMedium,
-                        fontSize = 14.sp
-                    )
-                )
-                TextButton(
-                    onClick = onNavigateToLogin,
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.graphicsLayer {
+                        this.alpha = textAlpha.value
+                        this.translationY = textOffsetY.value
+                    }
                 ) {
                     Text(
-                        text = "Sign In",
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            color = SagePrimary,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 14.sp
+                        text = "DAYNOX",
+                        style = MaterialTheme.typography.headlineMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            color = CharcoalDark,
+                            letterSpacing = 5.sp,
+                            fontSize = 30.sp
                         )
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Box(
+                        modifier = Modifier
+                            .width(ruleWidth.value.dp)
+                            .height(1.5.dp)
+                            .background(SagePrimary.copy(alpha = 0.45f))
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Clean, unboxed tagline directly on the canvas
+                    Text(
+                        text = "Own your day.",
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            color = SagePrimary,
+                            fontSize = 14.sp,
+                            letterSpacing = 2.4.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Text(
+                        text = "Quiet daily consistency, built around your own rhythm.",
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            color = CharcoalMuted,
+                            fontSize = 13.5.sp,
+                            lineHeight = 20.sp
+                        ),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 16.dp)
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
-
-            TextButton(onClick = onContinueAsGuest) {
-                Text(
-                    text = "Continue as Guest",
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        color = CharcoalMuted,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium
+            // Primary Actions
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        this.alpha = actionsAlpha.value
+                        this.translationY = actionsOffsetY.value
+                    },
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Button(
+                    onClick = onGetStarted,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(54.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = SagePrimary),
+                    shape = RoundedCornerShape(16.dp),
+                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 0.dp)
+                ) {
+                    Text(
+                        text = "Get Started",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFFFAF9F6),
+                            fontSize = 16.sp,
+                            letterSpacing = 0.4.sp
+                        )
                     )
-                )
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = "Already have an account?",
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            color = CharcoalMedium,
+                            fontSize = 14.sp
+                        )
+                    )
+                    TextButton(
+                        onClick = onNavigateToLogin,
+                        contentPadding = PaddingValues(horizontal = 8.dp)
+                    ) {
+                        Text(
+                            text = "Sign In",
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                color = SagePrimary,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 14.sp
+                            )
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                TextButton(onClick = onContinueAsGuest) {
+                    Text(
+                        text = "Continue as Guest",
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            color = CharcoalMuted,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    )
+                }
             }
         }
     }
