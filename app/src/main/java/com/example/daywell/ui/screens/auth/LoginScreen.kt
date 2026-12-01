@@ -141,7 +141,7 @@ fun LoginScreen(
             OutlinedTextField(
                 value = uiState.email,
                 onValueChange = { viewModel.onEmailChange(it) },
-                placeholder = { Text("alex@example.com", color = CharcoalMuted) },
+                placeholder = { Text("aarav.sharma@gmail.com", color = CharcoalMuted) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = CharcoalDark),

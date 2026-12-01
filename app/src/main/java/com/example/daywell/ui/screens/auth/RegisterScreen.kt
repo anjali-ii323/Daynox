@@ -132,7 +132,7 @@ fun RegisterScreen(
             OutlinedTextField(
                 value = uiState.name,
                 onValueChange = { viewModel.onNameChange(it) },
-                placeholder = { Text("e.g. Alex Morgan", color = CharcoalMuted) },
+                placeholder = { Text("e.g. Aarav Sharma", color = CharcoalMuted) },
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = CharcoalDark),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -159,7 +159,7 @@ fun RegisterScreen(
             OutlinedTextField(
                 value = uiState.email,
                 onValueChange = { viewModel.onEmailChange(it) },
-                placeholder = { Text("alex@example.com", color = CharcoalMuted) },
+                placeholder = { Text("aarav.sharma@gmail.com", color = CharcoalMuted) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = CharcoalDark),
