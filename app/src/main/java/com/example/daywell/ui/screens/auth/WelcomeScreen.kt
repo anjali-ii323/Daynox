@@ -65,7 +65,6 @@ fun WelcomeScreen(
     onGetStarted: () -> Unit,
     onNavigateToRegister: () -> Unit = {},
     onNavigateToLogin: () -> Unit = {},
-    onContinueAsGuest: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     // Staggered editorial entrance animations
@@ -294,18 +293,7 @@ fun WelcomeScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(4.dp))
-
-                TextButton(onClick = onContinueAsGuest) {
-                    Text(
-                        text = "Continue as Guest",
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            color = CharcoalMuted,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                    )
-                }
+                Spacer(modifier = Modifier.height(8.dp))
             }
         }
     }

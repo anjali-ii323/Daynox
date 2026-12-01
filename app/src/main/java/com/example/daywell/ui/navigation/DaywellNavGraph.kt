@@ -22,7 +22,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.example.daywell.data.repository.AuthRepository
-import com.example.daywell.preferences.DataStoreManager
 import com.example.daywell.ui.screens.add.AddActivityScreen
 import com.example.daywell.ui.screens.add.AddActivityViewModel
 import com.example.daywell.ui.screens.auth.AuthViewModel
@@ -44,7 +43,6 @@ import dagger.hilt.components.SingletonComponent
 @InstallIn(SingletonComponent::class)
 interface NavEntryPoint {
     fun authRepository(): AuthRepository
-    fun dataStoreManager(): DataStoreManager
 }
 
 sealed class Screen(val route: String) {
@@ -71,7 +69,6 @@ fun DaywellNavGraph(
         )
     }
     val authRepository = navEntry.authRepository()
-    val dataStoreManager = navEntry.dataStoreManager()
 
     var showSplash by rememberSaveable { mutableStateOf(true) }
     val initialDestination = remember {
@@ -128,12 +125,6 @@ fun DaywellNavGraph(
                         },
                         onNavigateToLogin = {
                             navController.navigate(Screen.Login.route)
-                        },
-                        onContinueAsGuest = {
-                            dataStoreManager.setOnboardingCompletedSync(true)
-                            navController.navigate(Screen.Home.route) {
-                                popUpTo(Screen.Welcome.route) { inclusive = true }
-                            }
                         }
                     )
                 }
