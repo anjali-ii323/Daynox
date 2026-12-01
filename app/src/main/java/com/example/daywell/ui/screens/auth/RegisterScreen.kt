@@ -50,6 +50,7 @@ import com.example.daywell.ui.theme.CharcoalDark
 import com.example.daywell.ui.theme.CharcoalMuted
 import com.example.daywell.ui.theme.ErrorMuted
 import com.example.daywell.ui.theme.OffWhiteBackground
+import com.example.daywell.ui.theme.PlaceholderMuted
 import com.example.daywell.ui.theme.SagePrimary
 import com.example.daywell.ui.theme.SubtleBorder
 
@@ -132,7 +133,7 @@ fun RegisterScreen(
             OutlinedTextField(
                 value = uiState.name,
                 onValueChange = { viewModel.onNameChange(it) },
-                placeholder = { Text("e.g. Aarav Sharma", color = CharcoalMuted) },
+                placeholder = { Text("Enter your full name", color = PlaceholderMuted) },
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = CharcoalDark),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -140,6 +141,8 @@ fun RegisterScreen(
                     unfocusedTextColor = CharcoalDark,
                     focusedBorderColor = SagePrimary,
                     unfocusedBorderColor = SubtleBorder,
+                    focusedPlaceholderColor = PlaceholderMuted,
+                    unfocusedPlaceholderColor = PlaceholderMuted,
                     cursorColor = SagePrimary
                 ),
                 modifier = Modifier.fillMaxWidth()
@@ -159,7 +162,7 @@ fun RegisterScreen(
             OutlinedTextField(
                 value = uiState.email,
                 onValueChange = { viewModel.onEmailChange(it) },
-                placeholder = { Text("aarav.sharma@gmail.com", color = CharcoalMuted) },
+                placeholder = { Text("Enter your email", color = PlaceholderMuted) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = CharcoalDark),
@@ -168,6 +171,8 @@ fun RegisterScreen(
                     unfocusedTextColor = CharcoalDark,
                     focusedBorderColor = SagePrimary,
                     unfocusedBorderColor = SubtleBorder,
+                    focusedPlaceholderColor = PlaceholderMuted,
+                    unfocusedPlaceholderColor = PlaceholderMuted,
                     cursorColor = SagePrimary
                 ),
                 modifier = Modifier.fillMaxWidth()
@@ -187,7 +192,7 @@ fun RegisterScreen(
             OutlinedTextField(
                 value = uiState.password,
                 onValueChange = { viewModel.onPasswordChange(it) },
-                placeholder = { Text("At least 6 characters", color = CharcoalMuted) },
+                placeholder = { Text("At least 6 characters", color = PlaceholderMuted) },
                 visualTransformation = if (uiState.isPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 trailingIcon = {
@@ -206,6 +211,8 @@ fun RegisterScreen(
                     unfocusedTextColor = CharcoalDark,
                     focusedBorderColor = SagePrimary,
                     unfocusedBorderColor = SubtleBorder,
+                    focusedPlaceholderColor = PlaceholderMuted,
+                    unfocusedPlaceholderColor = PlaceholderMuted,
                     cursorColor = SagePrimary
                 ),
                 modifier = Modifier.fillMaxWidth()
@@ -225,7 +232,7 @@ fun RegisterScreen(
             OutlinedTextField(
                 value = uiState.confirmPassword,
                 onValueChange = { viewModel.onConfirmPasswordChange(it) },
-                placeholder = { Text("Re-enter password", color = CharcoalMuted) },
+                placeholder = { Text("Re-enter password", color = PlaceholderMuted) },
                 visualTransformation = if (uiState.isConfirmPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 trailingIcon = {
@@ -244,6 +251,8 @@ fun RegisterScreen(
                     unfocusedTextColor = CharcoalDark,
                     focusedBorderColor = SagePrimary,
                     unfocusedBorderColor = SubtleBorder,
+                    focusedPlaceholderColor = PlaceholderMuted,
+                    unfocusedPlaceholderColor = PlaceholderMuted,
                     cursorColor = SagePrimary
                 ),
                 modifier = Modifier.fillMaxWidth()

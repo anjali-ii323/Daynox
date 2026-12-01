@@ -53,10 +53,6 @@ class AuthRepository @Inject constructor(
         }
     }
 
-    fun isCloudAuthEnabled(): Boolean {
-        return isFirebaseConfigured() && auth != null
-    }
-
     private fun isFirebaseConfigured(): Boolean {
         return try {
             val app = FirebaseApp.getInstance()
@@ -208,36 +204,17 @@ class AuthRepository @Inject constructor(
     suspend fun sendPasswordReset(email: String): Result<Unit> = withContext(Dispatchers.IO) {
         try {
             val cleanEmail = email.trim()
-            if (isCloudAuthEnabled()) {
-                auth!!.sendPasswordResetEmail(cleanEmail).await()
-                return@withContext Result.success(Unit)
-            }
-            Result.failure(
-                Exception("Cloud email reset requires Firebase configuration (replace placeholder google-services.json).")
-            )
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
-
-    suspend fun resetLocalPassword(email: String, newPassword: String): Result<Unit> = withContext(Dispatchers.IO) {
-        try {
-            val cleanEmail = email.trim()
-            val savedEmail = dataStoreManager.userEmail.first()
-            if (savedEmail.isBlank() || !savedEmail.equals(cleanEmail, ignoreCase = true)) {
-                return@withContext Result.failure(
-                    Exception("No local account found for \"$cleanEmail\" on this device.")
-                )
-            }
-            if (newPassword.length < 6) {
-                return@withContext Result.failure(
-                    Exception("New password must be at least 6 characters.")
-                )
-            }
-            dataStoreManager.updateLocalPassword(newPassword)
+            FirebaseAuth.getInstance().sendPasswordResetEmail(cleanEmail).await()
             Result.success(Unit)
         } catch (e: Exception) {
-            Result.failure(e)
+            val message = when (e) {
+                is com.google.firebase.auth.FirebaseAuthInvalidUserException ->
+                    "No account found with this email address."
+                is com.google.firebase.auth.FirebaseAuthInvalidCredentialsException ->
+                    "Please enter a valid email address."
+                else -> e.localizedMessage ?: "Failed to send reset link. Please try again."
+            }
+            Result.failure(Exception(message, e))
         }
     }
 

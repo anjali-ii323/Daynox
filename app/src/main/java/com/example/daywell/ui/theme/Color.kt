@@ -23,6 +23,7 @@ val SurfaceVariant = Color(0xFFEAE8E2)
 val CharcoalDark = Color(0xFF1C1E1B)
 val CharcoalMedium = Color(0xFF4A4E48)
 val CharcoalMuted = Color(0xFF767B73)
+val PlaceholderMuted = Color(0xFF8A968E)
 val CharcoalLight = Color(0xFFA0A59D)
 
 // Subtle Borders and Dividers (#E5E7EB)

@@ -76,6 +76,7 @@ import com.example.daywell.ui.theme.CharcoalMedium
 import com.example.daywell.ui.theme.CharcoalMuted
 import com.example.daywell.ui.theme.ErrorMuted
 import com.example.daywell.ui.theme.OffWhiteBackground
+import com.example.daywell.ui.theme.PlaceholderMuted
 import com.example.daywell.ui.theme.SagePrimary
 import com.example.daywell.ui.theme.SubtleBorder
 import com.example.daywell.ui.theme.WarmBeigeSurface
@@ -280,7 +281,7 @@ fun AddActivityScreen(
                         placeholder = {
                             Text(
                                 text = "e.g. Daily Reading",
-                                style = MaterialTheme.typography.bodyMedium.copy(color = Color(0xFF6E7A72))
+                                style = MaterialTheme.typography.bodyMedium.copy(color = PlaceholderMuted)
                             )
                         },
                         singleLine = true,
@@ -475,7 +476,7 @@ fun AddActivityScreen(
                                 placeholder = {
                                     Text(
                                         text = "e.g. 20 pages of non-fiction book",
-                                        style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF6E7A72))
+                                        style = MaterialTheme.typography.bodySmall.copy(color = PlaceholderMuted)
                                     )
                                 },
                                 maxLines = 2,

@@ -22,10 +22,9 @@ data class AuthUiState(
     val isConfirmPasswordVisible: Boolean = false,
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
-    val isCloudAuthEnabled: Boolean = false,
     val resetEmailSent: Boolean = false,
+    val resetTargetEmail: String = "",
     val resetErrorMessage: String? = null,
-    val resetSuccessMessage: String? = null,
     val showForgotPasswordDialog: Boolean = false
 )
 
@@ -34,9 +33,7 @@ class AuthViewModel @Inject constructor(
     private val authRepository: AuthRepository
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(
-        AuthUiState(isCloudAuthEnabled = authRepository.isCloudAuthEnabled())
-    )
+    private val _uiState = MutableStateFlow(AuthUiState())
     val uiState = _uiState.asStateFlow()
 
     private val _authSuccessEvent = MutableSharedFlow<User>()
@@ -71,9 +68,8 @@ class AuthViewModel @Inject constructor(
             it.copy(
                 showForgotPasswordDialog = true,
                 resetEmailSent = false,
+                resetTargetEmail = "",
                 resetErrorMessage = null,
-                resetSuccessMessage = null,
-                isCloudAuthEnabled = authRepository.isCloudAuthEnabled(),
                 errorMessage = null
             )
         }
@@ -83,8 +79,8 @@ class AuthViewModel @Inject constructor(
         _uiState.update {
             it.copy(
                 showForgotPasswordDialog = false,
+                resetTargetEmail = "",
                 resetErrorMessage = null,
-                resetSuccessMessage = null,
                 errorMessage = null
             )
         }
@@ -160,7 +156,7 @@ class AuthViewModel @Inject constructor(
         }
     }
 
-    fun sendPasswordReset(resetEmail: String, newPassword: String = "") {
+    fun sendPasswordReset(resetEmail: String) {
         val cleanEmail = resetEmail.trim()
         if (!isValidEmail(cleanEmail)) {
             _uiState.update { it.copy(resetErrorMessage = "Please enter a valid email address.") }
@@ -169,28 +165,19 @@ class AuthViewModel @Inject constructor(
 
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, resetErrorMessage = null) }
-            val result = if (authRepository.isCloudAuthEnabled()) {
-                authRepository.sendPasswordReset(cleanEmail)
-            } else {
-                authRepository.resetLocalPassword(cleanEmail, newPassword)
-            }
+            val result = authRepository.sendPasswordReset(cleanEmail)
             _uiState.update { it.copy(isLoading = false) }
             result.onSuccess {
-                val successMsg = if (authRepository.isCloudAuthEnabled()) {
-                    "A password reset link has been sent to $cleanEmail. Please also check your Spam folder."
-                } else {
-                    "Your password has been updated for $cleanEmail. You can now log in."
-                }
                 _uiState.update {
                     it.copy(
                         resetEmailSent = true,
-                        resetSuccessMessage = successMsg,
+                        resetTargetEmail = cleanEmail,
                         resetErrorMessage = null
                     )
                 }
             }.onFailure { error ->
                 _uiState.update {
-                    it.copy(resetErrorMessage = error.localizedMessage ?: "Failed to reset password.")
+                    it.copy(resetErrorMessage = error.localizedMessage ?: "Failed to send reset link.")
                 }
             }
         }

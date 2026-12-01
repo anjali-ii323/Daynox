@@ -147,12 +147,6 @@ class DataStoreManager @Inject constructor(
         }
     }
 
-    suspend fun updateLocalPassword(newPassword: String) {
-        dataStore.edit { preferences ->
-            preferences[KEY_USER_PASSWORD] = newPassword
-        }
-    }
-
     suspend fun clearSession() {
         dataStore.edit { preferences ->
             preferences[KEY_IS_LOGGED_IN] = false
