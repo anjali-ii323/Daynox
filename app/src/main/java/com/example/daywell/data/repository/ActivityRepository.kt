@@ -62,8 +62,8 @@ class ActivityRepository @Inject constructor(
             if (syncedUids.contains(uid)) return
 
             try {
-                // 1. Recover pre-Firebase offline activities for this same account if new Firebase UID has 0 rows
-                if (activityDao.countActivitiesForUser(uid) == 0 && !uid.startsWith("user_")) {
+                // 1. Recover pre-Firebase offline activities for this same account (without leaking other accounts)
+                if (!uid.startsWith("user_")) {
                     val savedEmail = dataStoreManager.userEmail.first()
                     val emailMatches = savedEmail.isBlank() ||
                         savedEmail.equals(currentUser.email, ignoreCase = true)

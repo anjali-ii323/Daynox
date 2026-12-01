@@ -20,6 +20,7 @@ import com.example.daywell.workers.ReminderScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -150,8 +151,7 @@ class ProfileViewModel @Inject constructor(
             ((completedCount.toFloat() / activities.size) * 100).toInt()
         } else 0
 
-        val customPhotoFile = File(context.filesDir, "user_profile_avatar.jpg")
-        val customPhotoPath = if (customPhotoFile.exists()) customPhotoFile.absolutePath else null
+        val customPhotoPath = findLatestCustomAvatarFile()?.absolutePath
 
         ProfileUiState(
             name = account.name,
@@ -187,26 +187,49 @@ class ProfileViewModel @Inject constructor(
         }
     }
 
-    fun getRawAvatarFile(): File? {
-        val raw = File(context.filesDir, "user_profile_avatar_raw.jpg")
-        if (raw.exists()) return raw
-        val cropped = File(context.filesDir, "user_profile_avatar.jpg")
-        return if (cropped.exists()) cropped else null
+    private fun findLatestCustomAvatarFile(): File? {
+        val avatarFiles = context.filesDir.listFiles { _, name ->
+            name == "user_profile_avatar.jpg" || (name.startsWith("user_profile_avatar_") && name.endsWith(".jpg") && !name.contains("_raw"))
+        }
+        return avatarFiles?.filter { it.exists() && it.length() > 0L }?.maxByOrNull { it.lastModified() }
     }
 
-    suspend fun prepareRawImageForCrop(sourceUri: Uri): File? = withContext(Dispatchers.IO) {
+    fun getRawAvatarFile(): File? {
+        val raw = File(context.filesDir, "user_profile_avatar_raw.jpg")
+        if (raw.exists() && raw.length() > 0L) return raw
+        return findLatestCustomAvatarFile()
+    }
+
+    suspend fun prepareRawImageForCrop(sourceUri: Uri): File? = withContext(Dispatchers.IO + NonCancellable) {
         try {
             val rawFile = File(context.filesDir, "user_profile_avatar_raw.jpg")
-            context.contentResolver.openInputStream(sourceUri)?.use { input ->
+            val copiedBytes = context.contentResolver.openInputStream(sourceUri)?.use { input ->
                 rawFile.outputStream().use { output ->
-                    input.copyTo(output)
+                    val bytes = input.copyTo(output)
+                    output.flush()
+                    try {
+                        output.fd.sync()
+                    } catch (_: Exception) {
+                    }
+                    bytes
                 }
-            }
-            rawFile
+            } ?: 0L
+            if (copiedBytes > 0L && rawFile.exists() && rawFile.length() > 0L) rawFile else null
         } catch (e: Exception) {
             e.printStackTrace()
             null
         }
+    }
+
+    private fun decodeSampledBitmap(path: String, maxDimension: Int = 2048): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(path, bounds)
+        var inSampleSize = 1
+        while (bounds.outWidth / inSampleSize > maxDimension || bounds.outHeight / inSampleSize > maxDimension) {
+            inSampleSize *= 2
+        }
+        val opts = BitmapFactory.Options().apply { this.inSampleSize = inSampleSize }
+        return BitmapFactory.decodeFile(path, opts)
     }
 
     fun cropAndSaveAvatar(
@@ -216,9 +239,9 @@ class ProfileViewModel @Inject constructor(
         panY: Float,
         viewportSizePx: Float
     ) {
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(Dispatchers.IO + NonCancellable) {
             try {
-                var bitmap = BitmapFactory.decodeFile(sourceFile.absolutePath) ?: return@launch
+                var bitmap = decodeSampledBitmap(sourceFile.absolutePath) ?: return@launch
                 bitmap = rotateBitmapIfRequired(bitmap, sourceFile.absolutePath)
 
                 val w = bitmap.width.toFloat()
@@ -257,12 +280,25 @@ class ProfileViewModel @Inject constructor(
                 val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
                 canvas.drawBitmap(bitmap, null, destRect, paint)
 
-                val outputFile = File(context.filesDir, "user_profile_avatar.jpg")
+                val outputFile = File(context.filesDir, "user_profile_avatar_${System.currentTimeMillis()}.jpg")
                 outputFile.outputStream().use { out ->
                     outputBitmap.compress(Bitmap.CompressFormat.JPEG, 92, out)
+                    out.flush()
+                    try {
+                        out.fd.sync()
+                    } catch (_: Exception) {
+                    }
                 }
 
-                dataStoreManager.setUserAvatar(outputFile.absolutePath)
+                if (outputFile.exists() && outputFile.length() > 0L) {
+                    dataStoreManager.setUserAvatar(outputFile.absolutePath)
+                    context.filesDir.listFiles { _, name ->
+                        (name == "user_profile_avatar.jpg" || (name.startsWith("user_profile_avatar_") && name.endsWith(".jpg") && !name.contains("_raw"))) &&
+                            name != outputFile.name
+                    }?.forEach { oldFile ->
+                        oldFile.delete()
+                    }
+                }
             } catch (e: Exception) {
                 e.printStackTrace()
             }
@@ -290,8 +326,14 @@ class ProfileViewModel @Inject constructor(
     }
 
     fun removeAvatar() {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO + NonCancellable) {
             dataStoreManager.setUserAvatar("")
+            context.filesDir.listFiles { _, name ->
+                name == "user_profile_avatar.jpg" ||
+                    (name.startsWith("user_profile_avatar_") && name.endsWith(".jpg"))
+            }?.forEach { file ->
+                if (file.exists()) file.delete()
+            }
         }
     }
 

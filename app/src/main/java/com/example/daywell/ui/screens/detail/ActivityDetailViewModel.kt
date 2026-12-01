@@ -10,6 +10,7 @@ import com.example.daywell.util.PhotoStorageHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -115,7 +116,7 @@ class ActivityDetailViewModel @Inject constructor(
 
     fun attachPhotoProof(date: LocalDate, sourceUri: Uri) {
         if (date != LocalDate.now()) return // Strict Today-Only lock
-        viewModelScope.launch {
+        viewModelScope.launch(NonCancellable) {
             val savedPath = PhotoStorageHelper.saveProofPhoto(
                 context = context,
                 sourceUri = sourceUri,

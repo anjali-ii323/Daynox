@@ -11,6 +11,7 @@ import com.example.daywell.preferences.DataStoreManager
 import com.example.daywell.workers.ReminderScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -108,7 +109,7 @@ class HomeViewModel @Inject constructor(
 
     fun attachPhotoProof(activityId: Int, date: LocalDate, sourceUri: android.net.Uri) {
         if (date != LocalDate.now()) return // Strict Today-Only rule
-        viewModelScope.launch {
+        viewModelScope.launch(NonCancellable) {
             val savedPath = com.example.daywell.util.PhotoStorageHelper.saveProofPhoto(
                 context = context,
                 sourceUri = sourceUri,

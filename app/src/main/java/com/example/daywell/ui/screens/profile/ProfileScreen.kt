@@ -299,14 +299,24 @@ fun ProfileScreen(
                                 )
                             }
                         }
-                        avatarUri.isNotBlank() && File(avatarUri).exists() -> {
+                        avatarUri.isNotBlank() && File(avatarUri).let { it.exists() && it.length() > 0L } -> {
                             AsyncImage(
                                 model = File(avatarUri),
                                 contentDescription = "Profile Picture",
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .clip(CircleShape),
-                                contentScale = ContentScale.Fit
+                                contentScale = ContentScale.Crop
+                            )
+                        }
+                        avatarUri.isBlank() && uiState.customPhotoUri != null && File(uiState.customPhotoUri!!).let { it.exists() && it.length() > 0L } -> {
+                            AsyncImage(
+                                model = File(uiState.customPhotoUri!!),
+                                contentDescription = "Profile Picture",
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(CircleShape),
+                                contentScale = ContentScale.Crop
                             )
                         }
                         else -> {
