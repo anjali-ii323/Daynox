@@ -72,6 +72,18 @@ fun LoginScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var resetEmailInput by remember { mutableStateOf("") }
+    var resetPasswordInput by remember { mutableStateOf("") }
+    var resetPasswordVisible by remember { mutableStateOf(false) }
+
+    LaunchedEffect(uiState.showForgotPasswordDialog) {
+        if (uiState.showForgotPasswordDialog) {
+            if (resetEmailInput.isBlank() && uiState.email.isNotBlank()) {
+                resetEmailInput = uiState.email
+            }
+            resetPasswordInput = ""
+            resetPasswordVisible = false
+        }
+    }
 
     LaunchedEffect(Unit) {
         viewModel.authSuccessEvent.collect {
@@ -293,37 +305,113 @@ fun LoginScreen(
                 Column(modifier = Modifier.fillMaxWidth()) {
                     if (uiState.resetEmailSent) {
                         Text(
-                            text = "A password reset link has been sent to your email address.",
+                            text = uiState.resetSuccessMessage
+                                ?: "A password reset link has been sent to your email address.",
                             style = MaterialTheme.typography.bodyMedium.copy(color = CompletedGreen)
                         )
                     } else {
                         Text(
-                            text = "Enter your account email to receive a password recovery link.",
+                            text = if (uiState.isCloudAuthEnabled) {
+                                "Enter your account email to receive a password recovery link."
+                            } else {
+                                "Enter your registered email and choose a new password for this device."
+                            },
                             style = MaterialTheme.typography.bodySmall.copy(color = CharcoalMuted)
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         OutlinedTextField(
                             value = resetEmailInput,
-                            onValueChange = { resetEmailInput = it },
-                            placeholder = { Text("Enter your email") },
+                            onValueChange = {
+                                resetEmailInput = it
+                                viewModel.clearResetError()
+                            },
+                            placeholder = {
+                                Text("aarav.sharma@gmail.com", color = CharcoalMuted)
+                            },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                             singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(color = CharcoalDark),
                             colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = CharcoalDark,
+                                unfocusedTextColor = CharcoalDark,
                                 focusedBorderColor = SagePrimary,
-                                unfocusedBorderColor = SubtleBorder
+                                unfocusedBorderColor = SubtleBorder,
+                                focusedPlaceholderColor = CharcoalMuted,
+                                unfocusedPlaceholderColor = CharcoalMuted,
+                                cursorColor = SagePrimary
                             ),
                             modifier = Modifier.fillMaxWidth()
                         )
+
+                        if (!uiState.isCloudAuthEnabled) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            OutlinedTextField(
+                                value = resetPasswordInput,
+                                onValueChange = {
+                                    resetPasswordInput = it
+                                    viewModel.clearResetError()
+                                },
+                                placeholder = {
+                                    Text("New password (min 6 chars)", color = CharcoalMuted)
+                                },
+                                singleLine = true,
+                                visualTransformation = if (resetPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                                trailingIcon = {
+                                    IconButton(onClick = { resetPasswordVisible = !resetPasswordVisible }) {
+                                        Icon(
+                                            imageVector = if (resetPasswordVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                            contentDescription = "Toggle Password Visibility",
+                                            tint = CharcoalMuted
+                                        )
+                                    }
+                                },
+                                textStyle = MaterialTheme.typography.bodyLarge.copy(color = CharcoalDark),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedTextColor = CharcoalDark,
+                                    unfocusedTextColor = CharcoalDark,
+                                    focusedBorderColor = SagePrimary,
+                                    unfocusedBorderColor = SubtleBorder,
+                                    focusedPlaceholderColor = CharcoalMuted,
+                                    unfocusedPlaceholderColor = CharcoalMuted,
+                                    cursorColor = SagePrimary
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+
+                        if (uiState.resetErrorMessage != null) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = uiState.resetErrorMessage!!,
+                                style = MaterialTheme.typography.bodySmall.copy(color = ErrorMuted)
+                            )
+                        }
                     }
                 }
             },
             confirmButton = {
                 if (!uiState.resetEmailSent) {
                     Button(
-                        onClick = { viewModel.sendPasswordReset(resetEmailInput) },
+                        onClick = {
+                            viewModel.sendPasswordReset(resetEmailInput, resetPasswordInput)
+                        },
+                        enabled = !uiState.isLoading,
                         colors = ButtonDefaults.buttonColors(containerColor = SagePrimary),
                         shape = RoundedCornerShape(10.dp)
                     ) {
-                        Text("Send Reset Link")
+                        if (uiState.isLoading) {
+                            CircularProgressIndicator(
+                                color = Color.White,
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Text(
+                                text = if (uiState.isCloudAuthEnabled) "Send Reset Link" else "Update Password",
+                                color = Color.White,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
                     }
                 } else {
                     Button(
@@ -331,7 +419,7 @@ fun LoginScreen(
                         colors = ButtonDefaults.buttonColors(containerColor = SagePrimary),
                         shape = RoundedCornerShape(10.dp)
                     ) {
-                        Text("Done")
+                        Text("Done", color = Color.White, fontWeight = FontWeight.Medium)
                     }
                 }
             },
