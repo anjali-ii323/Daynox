@@ -1,13 +1,13 @@
 {
   "project_info": {
-    "project_number": "100000000001",
-    "project_id": "daywell-app-prod",
-    "storage_bucket": "daywell-app-prod.appspot.com"
+    "project_number": "898671147527",
+    "project_id": "daynox-c954a",
+    "storage_bucket": "daynox-c954a.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:100000000001:android:123456789abcdef0",
+        "mobilesdk_app_id": "1:898671147527:android:f6fe9bcc218a5f7a91c8a2",
         "android_client_info": {
           "package_name": "com.daynox.app"
         }
@@ -15,45 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyDaywellAuthPlaceholderKey000000"
-        }
-      ],
-      "services": {
-        "appinvite_service": {
-          "other_platform_oauth_client": []
-        }
-      }
-    },
-    {
-      "client_info": {
-        "mobilesdk_app_id": "1:100000000001:android:123456789abcdef0",
-        "android_client_info": {
-          "package_name": "com.example.daynox"
-        }
-      },
-      "oauth_client": [],
-      "api_key": [
-        {
-          "current_key": "AIzaSyDaywellAuthPlaceholderKey000000"
-        }
-      ],
-      "services": {
-        "appinvite_service": {
-          "other_platform_oauth_client": []
-        }
-      }
-    },
-    {
-      "client_info": {
-        "mobilesdk_app_id": "1:100000000001:android:123456789abcdef0",
-        "android_client_info": {
-          "package_name": "com.example.daywell"
-        }
-      },
-      "oauth_client": [],
-      "api_key": [
-        {
-          "current_key": "AIzaSyDaywellAuthPlaceholderKey000000"
+          "current_key": "AIzaSyBiPIC3pW9SSL3zdT0KNZ0C7zDnJ2icoZU"
         }
       ],
       "services": {
