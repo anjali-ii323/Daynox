@@ -77,7 +77,7 @@ class AuthRepository @Inject constructor(
     suspend fun register(name: String, email: String, password: String): Result<User> = withContext(Dispatchers.IO) {
         try {
             if (isFirebaseConfigured() && auth != null) {
-                try {
+                return@withContext try {
                     val authResult = auth.createUserWithEmailAndPassword(email.trim(), password).await()
                     val firebaseUser = authResult.user ?: throw Exception("User creation failed.")
 
@@ -94,16 +94,9 @@ class AuthRepository @Inject constructor(
                     )
                     _currentUser.value = user
                     dataStoreManager.saveUserProfile(user.displayName, user.email, user.uid, password)
-                    return@withContext Result.success(user)
+                    Result.success(user)
                 } catch (firebaseEx: Exception) {
-                    val msg = firebaseEx.message ?: ""
-                    val isConfigIssue = msg.contains("API key not valid", ignoreCase = true) ||
-                        msg.contains("internal error", ignoreCase = true) ||
-                        msg.contains("network error", ignoreCase = true)
-
-                    if (!isConfigIssue) {
-                        return@withContext Result.failure(firebaseEx)
-                    }
+                    Result.failure(firebaseEx)
                 }
             }
 
@@ -131,7 +124,7 @@ class AuthRepository @Inject constructor(
     suspend fun login(email: String, password: String): Result<User> = withContext(Dispatchers.IO) {
         try {
             if (isFirebaseConfigured() && auth != null) {
-                try {
+                return@withContext try {
                     val authResult = auth.signInWithEmailAndPassword(email.trim(), password).await()
                     val firebaseUser = authResult.user ?: throw Exception("Login failed.")
 
@@ -142,16 +135,9 @@ class AuthRepository @Inject constructor(
                     )
                     _currentUser.value = user
                     dataStoreManager.saveUserProfile(user.displayName, user.email, user.uid, password)
-                    return@withContext Result.success(user)
+                    Result.success(user)
                 } catch (firebaseEx: Exception) {
-                    val msg = firebaseEx.message ?: ""
-                    val isConfigIssue = msg.contains("API key not valid", ignoreCase = true) ||
-                        msg.contains("internal error", ignoreCase = true) ||
-                        msg.contains("network error", ignoreCase = true)
-
-                    if (!isConfigIssue) {
-                        return@withContext Result.failure(firebaseEx)
-                    }
+                    Result.failure(firebaseEx)
                 }
             }
 
