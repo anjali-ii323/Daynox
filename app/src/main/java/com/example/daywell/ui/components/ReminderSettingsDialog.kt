@@ -21,15 +21,12 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -43,7 +40,6 @@ import com.example.daywell.ui.theme.BotanicalTint
 import com.example.daywell.ui.theme.CharcoalDark
 import com.example.daywell.ui.theme.CharcoalMedium
 import com.example.daywell.ui.theme.CharcoalMuted
-import com.example.daywell.ui.theme.SageContainer
 import com.example.daywell.ui.theme.SagePrimary
 import com.example.daywell.ui.theme.SubtleBorder
 import com.example.daywell.ui.theme.WarmCardSurface
@@ -52,17 +48,11 @@ import com.example.daywell.ui.theme.WarmCardSurface
 fun ReminderSettingsDialog(
     initialEnabled: Boolean,
     initialMode: String = "3_TIMES",
-    initialHour: Int = 20,
-    initialMinute: Int = 30,
     onDismiss: () -> Unit,
-    onSave: (enabled: Boolean, hour: Int, minute: Int, mode: String) -> Unit
+    onSave: (enabled: Boolean, mode: String) -> Unit
 ) {
     var enabled by remember { mutableStateOf(initialEnabled) }
     var mode by remember { mutableStateOf(if (initialMode == "1_TIME") "1_TIME" else "3_TIMES") }
-    var selectedHour by remember { mutableFloatStateOf(initialHour.toFloat()) }
-    var selectedMinute by remember { mutableFloatStateOf(initialMinute.toFloat()) }
-
-    val formattedEveningTime = String.format("%02d:%02d", selectedHour.toInt(), selectedMinute.toInt())
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -131,7 +121,7 @@ fun ReminderSettingsDialog(
                     Spacer(modifier = Modifier.height(18.dp))
 
                     Text(
-                        text = "Frequency Mode",
+                        text = "Frequency",
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontWeight = FontWeight.SemiBold,
                             color = CharcoalDark
@@ -140,7 +130,7 @@ fun ReminderSettingsDialog(
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    // Option 1: 3x Daily (Accountability Mode)
+                    // Option 1: 3 notifications a day
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -186,7 +176,7 @@ fun ReminderSettingsDialog(
                                 }
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = "Morning (8:30 AM), Midday (2:00 PM), and Evening ($formattedEveningTime)",
+                                    text = "Morning (8:30 AM), Midday (2:00 PM), and Evening (8:00 PM)",
                                     style = MaterialTheme.typography.bodySmall.copy(
                                         color = CharcoalMedium,
                                         fontSize = 12.sp,
@@ -207,7 +197,7 @@ fun ReminderSettingsDialog(
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    // Option 2: 1x Daily (Mindful Evening Mode)
+                    // Option 2: 1 notification a day
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -236,7 +226,7 @@ fun ReminderSettingsDialog(
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = "Evening streak protection at $formattedEveningTime only",
+                                    text = "Evening streak check-in at 8:00 PM only",
                                     style = MaterialTheme.typography.bodySmall.copy(
                                         color = CharcoalMedium,
                                         fontSize = 12.sp
@@ -255,27 +245,6 @@ fun ReminderSettingsDialog(
                     }
 
                     Spacer(modifier = Modifier.height(14.dp))
-
-                    // Evening Time Slider
-                    Text(
-                        text = "Evening Wrap-up: $formattedEveningTime",
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            color = SagePrimary
-                        )
-                    )
-
-                    Slider(
-                        value = selectedHour,
-                        onValueChange = { selectedHour = it },
-                        valueRange = 17f..23f,
-                        steps = 5,
-                        colors = SliderDefaults.colors(
-                            thumbColor = SagePrimary,
-                            activeTrackColor = SagePrimary,
-                            inactiveTrackColor = SageContainer
-                        )
-                    )
 
                     // Smart Protection Note
                     Surface(
@@ -309,13 +278,11 @@ fun ReminderSettingsDialog(
         },
         confirmButton = {
             Button(
-                onClick = {
-                    onSave(enabled, selectedHour.toInt(), selectedMinute.toInt(), mode)
-                },
+                onClick = { onSave(enabled, mode) },
                 colors = ButtonDefaults.buttonColors(containerColor = SagePrimary),
                 shape = RoundedCornerShape(12.dp)
             ) {
-                Text("Save", fontWeight = FontWeight.Bold)
+                Text("Save", fontWeight = FontWeight.Bold, color = Color.White)
             }
         },
         dismissButton = {

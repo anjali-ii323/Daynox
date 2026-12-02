@@ -716,19 +716,13 @@ fun ProfileScreen(
                                         fontSize = 13.sp
                                     )
                                 )
-                                val formattedTime = remember(uiState.reminderHour, uiState.reminderMinute) {
-                                    val h = uiState.reminderHour
-                                    val m = uiState.reminderMinute
-                                    val amPm = if (h >= 12) "PM" else "AM"
-                                    val h12 = when {
-                                        h == 0 -> 12
-                                        h > 12 -> h - 12
-                                        else -> h
-                                    }
-                                    String.format(Locale.getDefault(), "%d:%02d %s", h12, m, amPm)
+                                val reminderSummary = when {
+                                    !uiState.reminderEnabled -> "Disabled"
+                                    uiState.reminderMode == "1_TIME" -> "1 notification daily (8:00 PM)"
+                                    else -> "3 notifications daily (8:30 AM, 2:00 PM, 8:00 PM)"
                                 }
                                 Text(
-                                    text = if (uiState.reminderEnabled) "Scheduled for $formattedTime" else "Disabled",
+                                    text = reminderSummary,
                                     style = MaterialTheme.typography.labelSmall.copy(color = CharcoalMuted)
                                 )
                             }
@@ -1476,11 +1470,9 @@ fun ProfileScreen(
         ReminderSettingsDialog(
             initialEnabled = uiState.reminderEnabled,
             initialMode = uiState.reminderMode,
-            initialHour = uiState.reminderHour,
-            initialMinute = uiState.reminderMinute,
             onDismiss = { viewModel.closeReminderDialog() },
-            onSave = { enabled, hour, minute, mode ->
-                viewModel.setReminderSettings(enabled, hour, minute, mode)
+            onSave = { enabled, mode ->
+                viewModel.setReminderSettings(enabled, mode)
             }
         )
     }

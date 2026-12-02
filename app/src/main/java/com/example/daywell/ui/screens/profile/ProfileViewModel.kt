@@ -359,12 +359,12 @@ class ProfileViewModel @Inject constructor(
         _showReminderDialog.update { false }
     }
 
-    fun setReminderSettings(enabled: Boolean, hour: Int, minute: Int, mode: String = "3_TIMES") {
+    fun setReminderSettings(enabled: Boolean, mode: String = "3_TIMES") {
         viewModelScope.launch {
             dataStoreManager.setReminderEnabled(enabled)
             dataStoreManager.setReminderMode(mode)
-            dataStoreManager.setReminderTime(hour, minute)
-            ReminderScheduler.scheduleReminders(context, enabled, mode, hour, minute)
+            dataStoreManager.setReminderTime(20, 0)
+            ReminderScheduler.scheduleReminders(context, enabled, mode)
             _showReminderDialog.update { false }
         }
     }

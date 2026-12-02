@@ -57,9 +57,7 @@ class HomeViewModel @Inject constructor(
 
             val enabled = dataStoreManager.reminderEnabled.first()
             val mode = dataStoreManager.reminderMode.first()
-            val hour = dataStoreManager.reminderHour.first()
-            val minute = dataStoreManager.reminderMinute.first()
-            ReminderScheduler.scheduleReminders(context, enabled, mode, hour, minute)
+            ReminderScheduler.scheduleReminders(context, enabled, mode)
         }
     }
 
@@ -159,12 +157,12 @@ class HomeViewModel @Inject constructor(
         _showReminderDialog.update { false }
     }
 
-    fun updateReminderSettings(enabled: Boolean, hour: Int, minute: Int, mode: String = "3_TIMES") {
+    fun updateReminderSettings(enabled: Boolean, mode: String = "3_TIMES") {
         viewModelScope.launch {
             dataStoreManager.setReminderEnabled(enabled)
             dataStoreManager.setReminderMode(mode)
-            dataStoreManager.setReminderTime(hour, minute)
-            ReminderScheduler.scheduleReminders(context, enabled, mode, hour, minute)
+            dataStoreManager.setReminderTime(20, 0)
+            ReminderScheduler.scheduleReminders(context, enabled, mode)
             _showReminderDialog.update { false }
         }
     }

@@ -22,7 +22,7 @@ object ReminderScheduler {
         enabled: Boolean,
         mode: String = "3_TIMES",
         eveningHour: Int = 20,
-        eveningMinute: Int = 30
+        eveningMinute: Int = 0
     ) {
         val workManager = WorkManager.getInstance(context)
 
