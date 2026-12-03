@@ -3,7 +3,9 @@ package com.example.daywell.data.repository
 import com.example.daywell.domain.model.User
 import com.example.daywell.preferences.DataStoreManager
 import com.google.firebase.FirebaseApp
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.UserProfileChangeRequest
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
@@ -18,7 +20,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -187,7 +188,7 @@ class AuthRepository @Inject constructor(
                         displayName = finalName
                     )
                     _currentUser.value = user
-                    dataStoreManager.saveUserProfile(user.displayName, user.email, user.uid, password)
+                    dataStoreManager.saveUserProfile(user.displayName, user.email, user.uid)
                     pushCloudProfileAsync(user.uid, user.displayName, user.email)
                     Result.success(user)
                 } catch (firebaseEx: Exception) {
@@ -195,21 +196,7 @@ class AuthRepository @Inject constructor(
                 }
             }
 
-            // Local offline fallback ONLY when Firebase is not configured
-            val existingEmail = dataStoreManager.userEmail.first()
-            if (existingEmail.isNotBlank() && existingEmail.equals(cleanEmail, ignoreCase = true)) {
-                return@withContext Result.failure(Exception("An account with this email already exists. Please log in instead."))
-            }
-
-            val finalUid = "user_${UUID.randomUUID().toString().take(12)}"
-            val user = User(
-                uid = finalUid,
-                email = cleanEmail,
-                displayName = cleanName.ifBlank { fallbackNameFromEmail(cleanEmail) }
-            )
-            _currentUser.value = user
-            dataStoreManager.saveUserProfile(user.displayName, user.email, user.uid, password)
-            Result.success(user)
+            Result.failure(Exception("Authentication service is unavailable. Please check your connection and try again."))
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -255,7 +242,7 @@ class AuthRepository @Inject constructor(
                         displayName = finalName
                     )
                     _currentUser.value = user
-                    dataStoreManager.saveUserProfile(user.displayName, user.email, user.uid, password)
+                    dataStoreManager.saveUserProfile(user.displayName, user.email, user.uid)
                     pushCloudProfileAsync(user.uid, user.displayName, user.email)
                     Result.success(user)
                 } catch (firebaseEx: Exception) {
@@ -263,49 +250,25 @@ class AuthRepository @Inject constructor(
                 }
             }
 
-            // Local offline fallback ONLY when Firebase is not configured
-            val savedEmail = dataStoreManager.userEmail.first()
-            val savedPassword = dataStoreManager.userPassword.first()
-            val savedUid = dataStoreManager.userUid.first()
-            val savedName = dataStoreManager.userName.first()
-
-            if (savedEmail.isNotBlank() && savedEmail.equals(cleanEmail, ignoreCase = true)) {
-                if (savedPassword.isNotEmpty() && savedPassword != password) {
-                    return@withContext Result.failure(Exception("Incorrect password."))
-                }
-                val user = User(
-                    uid = savedUid.ifBlank { "user_${UUID.randomUUID().toString().take(12)}" },
-                    email = savedEmail,
-                    displayName = savedName.ifBlank { fallbackNameFromEmail(savedEmail) }
-                )
-                _currentUser.value = user
-                dataStoreManager.saveUserProfile(user.displayName, user.email, user.uid, password)
-                Result.success(user)
-            } else {
-                val newUid = "user_${UUID.randomUUID().toString().take(12)}"
-                val user = User(
-                    uid = newUid,
-                    email = cleanEmail,
-                    displayName = fallbackNameFromEmail(cleanEmail)
-                )
-                _currentUser.value = user
-                dataStoreManager.saveUserProfile(user.displayName, user.email, user.uid, password)
-                Result.success(user)
-            }
+            Result.failure(Exception("Authentication service is unavailable. Please check your connection and try again."))
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
 
-    suspend fun updateUserProfile(name: String, email: String) = withContext(Dispatchers.IO) {
+    suspend fun updateUserProfile(name: String) = withContext(Dispatchers.IO) {
         val cleanName = name.trim()
-        val cleanEmail = email.trim()
         val currentUid = getCurrentUserId()
 
         val existing = _currentUser.value
+        val verifiedEmail = (if (isFirebaseConfigured()) auth?.currentUser?.email else null)
+            ?.takeIf { it.isNotBlank() }
+            ?: existing?.email
+            ?: ""
+
         val updatedUser = User(
             uid = currentUid.ifBlank { existing?.uid ?: "" },
-            email = cleanEmail.ifBlank { existing?.email ?: "" },
+            email = verifiedEmail,
             displayName = cleanName.ifBlank { existing?.displayName ?: "" }
         )
         _currentUser.value = updatedUser
@@ -337,6 +300,62 @@ class AuthRepository @Inject constructor(
                 is com.google.firebase.auth.FirebaseAuthInvalidCredentialsException ->
                     "Please enter a valid email address."
                 else -> e.localizedMessage ?: "Failed to send reset link. Please try again."
+            }
+            Result.failure(Exception(message, e))
+        }
+    }
+
+    fun getAccountCreationTimestamp(): Long? {
+        return try {
+            if (isFirebaseConfigured()) auth?.currentUser?.metadata?.creationTimestamp else null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    suspend fun deleteAccount(password: String): Result<String> = withContext(Dispatchers.IO) {
+        try {
+            if (!isFirebaseConfigured() || auth == null) {
+                return@withContext Result.failure(Exception("Account service is unavailable."))
+            }
+            val fbUser = auth.currentUser
+                ?: return@withContext Result.failure(Exception("No signed-in account found."))
+
+            val uid = fbUser.uid
+            val email = fbUser.email
+            if (email.isNullOrBlank()) {
+                return@withContext Result.failure(Exception("Account email could not be verified."))
+            }
+
+            // Re-authenticate before destructive delete so Firebase Auth & Firestore delete cleanly
+            val credential = EmailAuthProvider.getCredential(email, password)
+            fbUser.reauthenticate(credential).await()
+
+            // Remove cloud user data while still authenticated
+            firestore?.let { db ->
+                try {
+                    val userDocRef = db.collection("users").document(uid)
+                    val activities = userDocRef.collection("activities").get().await()
+                    for (doc in activities.documents) {
+                        doc.reference.delete().await()
+                    }
+                    val records = userDocRef.collection("records").get().await()
+                    for (doc in records.documents) {
+                        doc.reference.delete().await()
+                    }
+                    userDocRef.delete().await()
+                } catch (_: Exception) {
+                }
+            }
+
+            fbUser.delete().await()
+            _currentUser.value = null
+            dataStoreManager.clearAccountData()
+            Result.success(uid)
+        } catch (e: Exception) {
+            val message = when (e) {
+                is FirebaseAuthInvalidCredentialsException -> "Incorrect password. Please try again."
+                else -> e.localizedMessage ?: "Failed to delete account. Please try again."
             }
             Result.failure(Exception(message, e))
         }

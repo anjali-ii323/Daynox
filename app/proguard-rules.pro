@@ -30,3 +30,15 @@
 # Domain Models & Room Entities
 -keep class com.example.daywell.domain.model.** { *; }
 -keep class com.example.daywell.data.local.entity.** { *; }
+
+# Hilt EntryPoints & Workers (WorkManager)
+-keep @dagger.hilt.EntryPoint interface * { *; }
+-keep class * extends androidx.work.CoroutineWorker { *; }
+-keep class com.example.daywell.workers.** { *; }
+-keep class androidx.work.** { *; }
+
+# DataStore
+-keep class androidx.datastore.** { *; }
+
+# Keep generic signatures & annotations for Hilt / Firebase / Room
+-keepattributes Signature,*Annotation*

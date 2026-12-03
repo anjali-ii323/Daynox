@@ -1,12 +1,15 @@
 package com.example.daywell.workers
 
+import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.example.daywell.MainActivity
@@ -35,7 +38,8 @@ class ReminderWorker(
     }
 
     companion object {
-        const val CHANNEL_ID = "daywell_reminders_channel"
+        const val CHANNEL_ID = "daynox_reminders_channel_v2"
+        const val LEGACY_CHANNEL_ID = "daywell_reminders_channel"
     }
 
     override suspend fun doWork(): Result {
@@ -55,6 +59,9 @@ class ReminderWorker(
             }
 
             val userId = dataStoreManager.userUid.first()
+            if (userId.isBlank()) {
+                return Result.success()
+            }
             val slot = inputData.getString("SLOT_KEY") ?: "EVENING"
             val today = LocalDate.now()
             val todayStr = today.toString()
@@ -145,15 +152,23 @@ class ReminderWorker(
     }
 
     private fun showNotification(context: Context, title: String, message: String, notificationId: Int) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            notificationManager.deleteNotificationChannel(LEGACY_CHANNEL_ID)
             val channel = NotificationChannel(
                 CHANNEL_ID,
                 "Daynox Daily Reminders",
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
                 description = "Smart daily practice and streak reminders"
+                setShowBadge(false)
             }
             notificationManager.createNotificationChannel(channel)
         }
@@ -169,11 +184,14 @@ class ReminderWorker(
         )
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(0xFF3D5A45.toInt())
             .setContentTitle(title)
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setBadgeIconType(NotificationCompat.BADGE_ICON_NONE)
+            .setNumber(0)
             .setContentIntent(pendingIntent)
             .setAutoCancel(true)
             .build()

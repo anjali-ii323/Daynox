@@ -37,7 +37,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -60,6 +59,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.example.daywell.domain.model.ActivityRecord
 import com.example.daywell.domain.model.ActivityWithStats
 import com.example.daywell.ui.components.MonthlyPhotoCalendar
@@ -131,14 +132,10 @@ fun ActivityDetailScreen(
         }
     }
 
-    Surface(
+    Scaffold(
         modifier = modifier.fillMaxSize(),
-        color = OffWhiteBackground
-    ) {
-        Scaffold(
-            modifier = Modifier.fillMaxSize(),
-            containerColor = OffWhiteBackground,
-            topBar = {
+        containerColor = OffWhiteBackground,
+        topBar = {
             TopAppBar(
                 title = { },
                 navigationIcon = {
@@ -168,11 +165,8 @@ fun ActivityDetailScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding),
-                contentAlignment = Alignment.Center
-            ) {
-                CircularProgressIndicator(color = SagePrimary)
-            }
+                    .padding(innerPadding)
+            )
         } else {
             val stats = uiState.activityWithStats
             if (stats != null) {
@@ -195,7 +189,8 @@ fun ActivityDetailScreen(
                         selectedDate = uiState.selectedDate,
                         onDateSelected = { date -> viewModel.onDateSelected(date) },
                         onPreviousMonth = { viewModel.previousMonth() },
-                        onNextMonth = { viewModel.nextMonth() }
+                        onNextMonth = { viewModel.nextMonth() },
+                        precomputedWeeks = uiState.calendarWeeks
                     )
 
                     Spacer(modifier = Modifier.height(16.dp))
@@ -204,6 +199,7 @@ fun ActivityDetailScreen(
                     SelectedDateCard(
                         selectedDate = uiState.selectedDate,
                         record = uiState.monthlyRecords[uiState.selectedDate],
+                        validPhotoUri = uiState.selectedDateValidPhotoUri,
                         onToggleCompletion = { viewModel.toggleDateCompletion(uiState.selectedDate) },
                         onLaunchCamera = {
                             proofCameraUri?.let { cameraProofLauncher.launch(it) }
@@ -350,7 +346,6 @@ fun ActivityDetailScreen(
         }
     }
 }
-}
 
 @Composable
 private fun ActivityDetailHeader(stats: ActivityWithStats) {
@@ -442,16 +437,18 @@ private fun ActivityDetailHeader(stats: ActivityWithStats) {
 private fun SelectedDateCard(
     selectedDate: LocalDate,
     record: ActivityRecord?,
+    validPhotoUri: String?,
     onToggleCompletion: () -> Unit,
     onLaunchCamera: () -> Unit,
     onLaunchGallery: () -> Unit,
     onViewPhoto: (String) -> Unit
 ) {
+    val context = LocalContext.current
     val isCompleted = record != null
-    val photoUri = record?.photoUri
-    val dateFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault())
-    val formattedDate = selectedDate.format(dateFormatter)
-    val today = LocalDate.now()
+    val hasValidPhoto = validPhotoUri != null
+    val dateFormatter = remember { DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault()) }
+    val formattedDate = remember(selectedDate) { selectedDate.format(dateFormatter) }
+    val today = remember { LocalDate.now() }
     val isToday = selectedDate == today
     val isPast = selectedDate.isBefore(today)
     val isFuture = selectedDate.isAfter(today)
@@ -470,20 +467,28 @@ private fun SelectedDateCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Photo thumbnail preview or Camera (primary) + Gallery (side) actions
-            if (photoUri != null && File(photoUri).exists()) {
+            if (hasValidPhoto) {
+                val thumbRequest = remember(validPhotoUri, context) {
+                    ImageRequest.Builder(context)
+                        .data(File(validPhotoUri!!))
+                        .size(120)
+                        .crossfade(false)
+                        .build()
+                }
                 Box(
                     modifier = Modifier
                         .size(52.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(BotanicalTint)
-                        .clickable { onViewPhoto(photoUri) },
+                        .clickable { onViewPhoto(validPhotoUri!!) },
                     contentAlignment = Alignment.Center
                 ) {
                     AsyncImage(
-                        model = File(photoUri),
+                        model = thumbRequest,
                         contentDescription = "Photo Proof Preview",
                         modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
+                        contentScale = ContentScale.Crop,
+                        filterQuality = FilterQuality.Low
                     )
                 }
             } else if (isToday) {
@@ -564,10 +569,10 @@ private fun SelectedDateCard(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 val statusText = when {
-                    isCompleted -> "Completed practice"
-                    isToday -> "Pending practice"
-                    isPast -> "Missed practice (Read-only)"
-                    else -> "Scheduled practice (Upcoming)"
+                    isCompleted -> "Completed"
+                    isToday -> "Pending today"
+                    isPast -> "Missed"
+                    else -> "Upcoming"
                 }
                 Text(
                     text = statusText,
@@ -585,12 +590,12 @@ private fun SelectedDateCard(
             }
 
             // Action Button: Compact View Photo pill / Mark toggle / Read-only badge
-            if (photoUri != null && File(photoUri).exists()) {
+            if (hasValidPhoto) {
                 Spacer(modifier = Modifier.width(8.dp))
                 Surface(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
-                        .clickable { onViewPhoto(photoUri) },
+                        .clickable { onViewPhoto(validPhotoUri!!) },
                     shape = RoundedCornerShape(50),
                     color = BotanicalTint
                 ) {

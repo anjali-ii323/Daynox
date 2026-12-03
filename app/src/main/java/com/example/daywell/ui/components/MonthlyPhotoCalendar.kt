@@ -28,17 +28,21 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.example.daywell.domain.model.ActivityRecord
 import com.example.daywell.ui.theme.CharcoalDark
 import com.example.daywell.ui.theme.CharcoalMuted
@@ -53,6 +57,60 @@ import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
 
+data class CalendarDaySlot(
+    val dayNumber: Int,
+    val isCurrentMonth: Boolean,
+    val date: LocalDate? = null,
+    val isCompleted: Boolean = false,
+    val validPhotoUri: String? = null,
+    val isToday: Boolean = false
+)
+
+fun buildCalendarWeeks(
+    currentMonth: YearMonth,
+    monthlyRecords: Map<LocalDate, ActivityRecord>,
+    today: LocalDate = LocalDate.now()
+): List<List<CalendarDaySlot>> {
+    val firstOfMonth = currentMonth.atDay(1)
+    val daysInMonth = currentMonth.lengthOfMonth()
+    val startDayOfWeek = firstOfMonth.dayOfWeek.value % 7
+    val totalCells = ((startDayOfWeek + daysInMonth + 6) / 7) * 7
+    val prevMonthDays = if (startDayOfWeek > 0) currentMonth.minusMonths(1).lengthOfMonth() else 0
+
+    val slots = ArrayList<CalendarDaySlot>(totalCells)
+    for (cellIndex in 0 until totalCells) {
+        val dayNumber = cellIndex - startDayOfWeek + 1
+        if (dayNumber in 1..daysInMonth) {
+            val date = currentMonth.atDay(dayNumber)
+            val record = monthlyRecords[date]
+            val validPhoto = record?.photoUri?.takeIf { File(it).exists() }
+            slots.add(
+                CalendarDaySlot(
+                    dayNumber = dayNumber,
+                    isCurrentMonth = true,
+                    date = date,
+                    isCompleted = record != null,
+                    validPhotoUri = validPhoto,
+                    isToday = date == today
+                )
+            )
+        } else {
+            val placeholderDay = if (dayNumber <= 0) {
+                prevMonthDays + dayNumber
+            } else {
+                dayNumber - daysInMonth
+            }
+            slots.add(
+                CalendarDaySlot(
+                    dayNumber = placeholderDay,
+                    isCurrentMonth = false
+                )
+            )
+        }
+    }
+    return slots.chunked(7)
+}
+
 @Composable
 fun MonthlyPhotoCalendar(
     currentMonth: YearMonth,
@@ -61,7 +119,8 @@ fun MonthlyPhotoCalendar(
     onDateSelected: (LocalDate) -> Unit,
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    precomputedWeeks: List<List<CalendarDaySlot>>? = null
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -92,7 +151,9 @@ fun MonthlyPhotoCalendar(
                     )
                 }
 
-                val monthTitle = "${currentMonth.month.getDisplayName(TextStyle.FULL, Locale.getDefault())} ${currentMonth.year}"
+                val monthTitle = remember(currentMonth) {
+                    "${currentMonth.month.getDisplayName(TextStyle.FULL, Locale.getDefault())} ${currentMonth.year}"
+                }
                 Text(
                     text = monthTitle,
                     style = MaterialTheme.typography.titleMedium.copy(
@@ -117,23 +178,28 @@ fun MonthlyPhotoCalendar(
             Spacer(modifier = Modifier.height(10.dp))
 
             // Day of Week Header: Sun, Mon, Tue, Wed, Thu, Fri, Sat
-            val daysOfWeek = listOf(
-                DayOfWeek.SUNDAY,
-                DayOfWeek.MONDAY,
-                DayOfWeek.TUESDAY,
-                DayOfWeek.WEDNESDAY,
-                DayOfWeek.THURSDAY,
-                DayOfWeek.FRIDAY,
-                DayOfWeek.SATURDAY
-            )
+            val daysOfWeek = remember {
+                listOf(
+                    DayOfWeek.SUNDAY,
+                    DayOfWeek.MONDAY,
+                    DayOfWeek.TUESDAY,
+                    DayOfWeek.WEDNESDAY,
+                    DayOfWeek.THURSDAY,
+                    DayOfWeek.FRIDAY,
+                    DayOfWeek.SATURDAY
+                )
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceAround
             ) {
                 daysOfWeek.forEach { dayOfWeek ->
+                    val shortName = remember(dayOfWeek) {
+                        dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())
+                    }
                     Text(
-                        text = dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()),
+                        text = shortName,
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontWeight = FontWeight.Medium,
                             color = CharcoalMuted,
@@ -147,17 +213,15 @@ fun MonthlyPhotoCalendar(
 
             Spacer(modifier = Modifier.height(6.dp))
 
-            // Calendar Grid Calculations starting from Sunday
-            val firstOfMonth = currentMonth.atDay(1)
-            val daysInMonth = currentMonth.lengthOfMonth()
-            val startDayOfWeek = firstOfMonth.dayOfWeek.value % 7
-            val totalCells = ((startDayOfWeek + daysInMonth + 6) / 7) * 7
+            // Pre-computed Calendar Grid (35 or 42 cells)
+            val weeks = precomputedWeeks ?: remember(currentMonth, monthlyRecords) {
+                buildCalendarWeeks(currentMonth, monthlyRecords)
+            }
 
             Column(
                 verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                var cellIndex = 0
-                while (cellIndex < totalCells) {
+                weeks.forEach { week ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -165,16 +229,8 @@ fun MonthlyPhotoCalendar(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        for (i in 0 until 7) {
-                            val dayNumber = cellIndex - startDayOfWeek + 1
-                            if (dayNumber in 1..daysInMonth) {
-                                val date = currentMonth.atDay(dayNumber)
-                                val record = monthlyRecords[date]
-                                val isCompleted = record != null
-                                val photoUri = record?.photoUri
-                                val isSelected = date == selectedDate
-                                val isToday = date == LocalDate.now()
-
+                        week.forEach { slot ->
+                            if (slot.isCurrentMonth && slot.date != null) {
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
@@ -182,22 +238,15 @@ fun MonthlyPhotoCalendar(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     CalendarPhotoDayCell(
-                                        dayNumber = dayNumber,
-                                        isCompleted = isCompleted,
-                                        photoUri = photoUri,
-                                        isSelected = isSelected,
-                                        isToday = isToday,
-                                        onClick = { onDateSelected(date) }
+                                        dayNumber = slot.dayNumber,
+                                        isCompleted = slot.isCompleted,
+                                        photoUri = slot.validPhotoUri,
+                                        isSelected = slot.date == selectedDate,
+                                        isToday = slot.isToday,
+                                        onClick = { onDateSelected(slot.date) }
                                     )
                                 }
                             } else {
-                                // Previous or next month day placeholder (uniform 44.dp row height)
-                                val placeholderDay = if (dayNumber <= 0) {
-                                    val prevMonth = currentMonth.minusMonths(1)
-                                    prevMonth.lengthOfMonth() + dayNumber
-                                } else {
-                                    dayNumber - daysInMonth
-                                }
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
@@ -205,7 +254,7 @@ fun MonthlyPhotoCalendar(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
-                                        text = "$placeholderDay",
+                                        text = "${slot.dayNumber}",
                                         style = MaterialTheme.typography.bodySmall.copy(
                                             color = CharcoalMuted.copy(alpha = 0.35f),
                                             fontSize = 12.sp
@@ -213,7 +262,6 @@ fun MonthlyPhotoCalendar(
                                     )
                                 }
                             }
-                            cellIndex++
                         }
                     }
                 }
@@ -231,10 +279,17 @@ fun CalendarPhotoDayCell(
     isToday: Boolean,
     onClick: () -> Unit
 ) {
-    val hasValidPhoto = photoUri != null && File(photoUri).exists()
-    val tileShape = RoundedCornerShape(10.dp)
+    val context = LocalContext.current
+    val tileShape = remember { RoundedCornerShape(10.dp) }
 
-    if (hasValidPhoto) {
+    if (photoUri != null) {
+        val imageRequest = remember(photoUri, context) {
+            ImageRequest.Builder(context)
+                .data(File(photoUri))
+                .size(120)
+                .crossfade(false)
+                .build()
+        }
         // Full-bleed rounded photo tile (38.dp x 44.dp, 10.dp radius, 1.5.dp #3D5A45 border)
         Box(
             modifier = Modifier
@@ -249,10 +304,11 @@ fun CalendarPhotoDayCell(
                 .clickable(onClick = onClick)
         ) {
             AsyncImage(
-                model = File(photoUri!!),
+                model = imageRequest,
                 contentDescription = "Day $dayNumber proof photo",
                 modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop
+                contentScale = ContentScale.Crop,
+                filterQuality = FilterQuality.Low
             )
 
             // Subtle top scrim for crisp white date legibility
@@ -284,51 +340,51 @@ fun CalendarPhotoDayCell(
             )
         }
     } else {
-        Surface(
-            modifier = Modifier
-                .width(38.dp)
-                .height(44.dp)
-                .clip(tileShape)
-                .clickable(onClick = onClick),
-            shape = tileShape,
-            color = if (isSelected) WarmBeigeSurface else Color.Transparent,
-            border = when {
-                isSelected -> BorderStroke(1.5.dp, SagePrimary)
-                isToday -> BorderStroke(1.dp, SubtleBorder)
-                else -> null
+        val bgColor = if (isSelected) WarmBeigeSurface else Color.Transparent
+        val cellModifier = Modifier
+            .width(38.dp)
+            .height(44.dp)
+            .clip(tileShape)
+            .background(bgColor)
+            .let { base ->
+                when {
+                    isSelected -> base.border(1.5.dp, SagePrimary, tileShape)
+                    isToday -> base.border(1.dp, SubtleBorder, tileShape)
+                    else -> base
+                }
             }
+            .clickable(onClick = onClick)
+
+        Box(
+            modifier = cellModifier,
+            contentAlignment = Alignment.Center
         ) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                if (isCompleted) {
-                    Box(
-                        modifier = Modifier
-                            .size(26.dp)
-                            .clip(CircleShape)
-                            .background(SagePrimary),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "$dayNumber",
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color.White,
-                                fontSize = 12.sp
-                            )
-                        )
-                    }
-                } else {
+            if (isCompleted) {
+                Box(
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .background(SagePrimary),
+                    contentAlignment = Alignment.Center
+                ) {
                     Text(
                         text = "$dayNumber",
                         style = MaterialTheme.typography.bodySmall.copy(
-                            fontWeight = if (isSelected || isToday) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (isToday) SagePrimary else CharcoalDark,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White,
                             fontSize = 12.sp
                         )
                     )
                 }
+            } else {
+                Text(
+                    text = "$dayNumber",
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontWeight = if (isSelected || isToday) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (isToday) SagePrimary else CharcoalDark,
+                        fontSize = 12.sp
+                    )
+                )
             }
         }
     }

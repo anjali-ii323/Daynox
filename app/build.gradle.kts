@@ -1,3 +1,6 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -24,17 +27,29 @@ android {
 
     signingConfigs {
         create("release") {
-            val debugSigning = signingConfigs.getByName("debug")
-            storeFile = debugSigning.storeFile ?: file("${System.getProperty("user.home")}/.android/debug.keystore")
-            storePassword = debugSigning.storePassword ?: "android"
-            keyAlias = debugSigning.keyAlias ?: "androiddebugkey"
-            keyPassword = debugSigning.keyPassword ?: "android"
+            val keystorePropertiesFile = rootProject.file("keystore.properties")
+            if (keystorePropertiesFile.exists()) {
+                val props = Properties()
+                FileInputStream(keystorePropertiesFile).use { props.load(it) }
+                storeFile = rootProject.file(props.getProperty("storeFile"))
+                storePassword = props.getProperty("storePassword")
+                keyAlias = props.getProperty("keyAlias")
+                keyPassword = props.getProperty("keyPassword")
+            } else {
+                // Local fallback until release keystore.properties is configured for Play Store distribution
+                val debugSigning = signingConfigs.getByName("debug")
+                storeFile = debugSigning.storeFile ?: file("${System.getProperty("user.home")}/.android/debug.keystore")
+                storePassword = debugSigning.storePassword ?: "android"
+                keyAlias = debugSigning.keyAlias ?: "androiddebugkey"
+                keyPassword = debugSigning.keyPassword ?: "android"
+            }
         }
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

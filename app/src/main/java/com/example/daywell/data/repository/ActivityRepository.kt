@@ -20,15 +20,19 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -52,6 +56,21 @@ class ActivityRepository @Inject constructor(
     }
 
     private fun getUserId(): String = authRepository.getCurrentUserId()
+
+    suspend fun clearSyncCache() {
+        syncMutex.withLock {
+            syncedUids.clear()
+        }
+    }
+
+    suspend fun clearLocalUserData(uid: String) = withContext(Dispatchers.IO) {
+        if (uid.isBlank()) return@withContext
+        syncMutex.withLock {
+            syncedUids.remove(uid)
+            activityRecordDao.deleteAllRecordsForUser(uid)
+            activityDao.deleteAllActivitiesForUser(uid)
+        }
+    }
 
     suspend fun ensureUserDataSynced() {
         val currentUser = authRepository.currentUser.value ?: return
@@ -150,28 +169,136 @@ class ActivityRepository @Inject constructor(
         }
     }
 
+    suspend fun syncNow(): Result<Unit> = withContext(Dispatchers.IO) {
+        val currentUser = authRepository.currentUser.value
+        val uid = currentUser?.uid?.takeIf { it.isNotBlank() } ?: getUserId()
+        if (uid.isBlank() || firestore == null) {
+            return@withContext Result.failure(Exception("Cloud sync unavailable. Check your sign-in status."))
+        }
+
+        syncMutex.withLock {
+            try {
+                val synced = withTimeoutOrNull(8000L) {
+                    pushAllLocalToFirestoreSuspend(uid)
+                    pullMissingFromFirestore(uid)
+                    syncedUids.add(uid)
+                    true
+                } ?: false
+
+                if (synced) {
+                    Result.success(Unit)
+                } else {
+                    Result.failure(Exception("Sync timed out. Check your internet connection."))
+                }
+            } catch (e: Exception) {
+                Result.failure(Exception(e.localizedMessage ?: "Sync failed. Please try again.", e))
+            }
+        }
+    }
+
+    private suspend fun pullMissingFromFirestore(uid: String) {
+        val db = firestore ?: return
+        val actSnap = db.collection("users").document(uid)
+            .collection("activities").get().await()
+
+        for (doc in actSnap.documents) {
+            val id = (doc.getLong("id") ?: doc.id.toLongOrNull())?.toInt() ?: continue
+            val name = doc.getString("name")?.takeIf { it.isNotBlank() } ?: continue
+            if (activityDao.getActivityByIdDirect(id, uid) == null) {
+                val entity = ActivityEntity(
+                    id = id,
+                    userId = uid,
+                    name = name,
+                    description = doc.getString("description") ?: "",
+                    createdAt = doc.getLong("createdAt") ?: System.currentTimeMillis(),
+                    isArchived = doc.getBoolean("isArchived") ?: false,
+                    targetDaysPerWeek = (doc.getLong("targetDaysPerWeek") ?: 7L).toInt().coerceIn(1, 7),
+                    scheduledDaysOfWeek = doc.getString("scheduledDaysOfWeek") ?: "1,2,3,4,5,6,7",
+                    category = doc.getString("category") ?: "Personal Growth",
+                    iconName = doc.getString("iconName") ?: "routine"
+                )
+                activityDao.insertActivity(entity)
+            }
+        }
+
+        val recSnap = db.collection("users").document(uid)
+            .collection("records").get().await()
+
+        for (doc in recSnap.documents) {
+            val activityId = doc.getLong("activityId")?.toInt() ?: continue
+            val date = doc.getString("date")?.takeIf { it.isNotBlank() } ?: continue
+            if (activityRecordDao.getRecordDirect(activityId, date, uid) == null) {
+                val record = ActivityRecordEntity(
+                    userId = uid,
+                    activityId = activityId,
+                    date = date,
+                    completedAt = doc.getLong("completedAt") ?: System.currentTimeMillis(),
+                    photoUri = doc.getString("photoUri"),
+                    note = doc.getString("note")
+                )
+                activityRecordDao.insertRecord(record)
+            }
+        }
+    }
+
+    private suspend fun pushAllLocalToFirestoreSuspend(uid: String) {
+        val active = activityDao.getAllActiveActivitiesDirect(uid)
+        val archived = activityDao.getArchivedActivities(uid).first()
+        for (entity in active + archived) {
+            pushActivitySuspend(entity)
+            val records = activityRecordDao.getRecordsForActivityDirect(entity.id, uid)
+            for (record in records) {
+                pushRecordSuspend(record)
+            }
+        }
+    }
+
+    private suspend fun pushActivitySuspend(entity: ActivityEntity) {
+        val db = firestore ?: return
+        if (entity.userId.isBlank()) return
+        db.collection("users").document(entity.userId)
+            .collection("activities").document(entity.id.toString())
+            .set(
+                mapOf(
+                    "id" to entity.id,
+                    "name" to entity.name,
+                    "description" to entity.description,
+                    "createdAt" to entity.createdAt,
+                    "isArchived" to entity.isArchived,
+                    "targetDaysPerWeek" to entity.targetDaysPerWeek,
+                    "scheduledDaysOfWeek" to entity.scheduledDaysOfWeek,
+                    "category" to entity.category,
+                    "iconName" to entity.iconName
+                ),
+                SetOptions.merge()
+            )
+            .await()
+    }
+
+    private suspend fun pushRecordSuspend(record: ActivityRecordEntity) {
+        val db = firestore ?: return
+        if (record.userId.isBlank()) return
+        db.collection("users").document(record.userId)
+            .collection("records").document("${record.activityId}_${record.date}")
+            .set(
+                mapOf(
+                    "activityId" to record.activityId,
+                    "date" to record.date,
+                    "completedAt" to record.completedAt,
+                    "photoUri" to record.photoUri,
+                    "note" to record.note
+                ),
+                SetOptions.merge()
+            )
+            .await()
+    }
+
     private fun pushActivityAsync(entity: ActivityEntity) {
         val db = firestore ?: return
         if (entity.userId.isBlank()) return
         syncScope.launch {
             try {
-                db.collection("users").document(entity.userId)
-                    .collection("activities").document(entity.id.toString())
-                    .set(
-                        mapOf(
-                            "id" to entity.id,
-                            "name" to entity.name,
-                            "description" to entity.description,
-                            "createdAt" to entity.createdAt,
-                            "isArchived" to entity.isArchived,
-                            "targetDaysPerWeek" to entity.targetDaysPerWeek,
-                            "scheduledDaysOfWeek" to entity.scheduledDaysOfWeek,
-                            "category" to entity.category,
-                            "iconName" to entity.iconName
-                        ),
-                        SetOptions.merge()
-                    )
-                    .await()
+                pushActivitySuspend(entity)
             } catch (_: Exception) {
             }
         }
@@ -200,23 +327,10 @@ class ActivityRepository @Inject constructor(
     }
 
     private fun pushRecordAsync(record: ActivityRecordEntity) {
-        val db = firestore ?: return
-        if (record.userId.isBlank()) return
+        if (firestore == null || record.userId.isBlank()) return
         syncScope.launch {
             try {
-                db.collection("users").document(record.userId)
-                    .collection("records").document("${record.activityId}_${record.date}")
-                    .set(
-                        mapOf(
-                            "activityId" to record.activityId,
-                            "date" to record.date,
-                            "completedAt" to record.completedAt,
-                            "photoUri" to record.photoUri,
-                            "note" to record.note
-                        ),
-                        SetOptions.merge()
-                    )
-                    .await()
+                pushRecordSuspend(record)
             } catch (_: Exception) {
             }
         }
@@ -252,7 +366,7 @@ class ActivityRepository @Inject constructor(
                     StreakCalculator.calculateStats(activityItem, activityRecords, today)
                 }
             }
-        }
+        }.flowOn(Dispatchers.Default)
     }
 
     fun getArchivedActivitiesWithStats(): Flow<List<ActivityWithStats>> {
@@ -271,7 +385,28 @@ class ActivityRepository @Inject constructor(
                     StreakCalculator.calculateStats(activityItem, activityRecords, today)
                 }
             }
-        }
+        }.flowOn(Dispatchers.Default)
+    }
+
+    fun getActivityDetailData(activityId: Int): Flow<Pair<ActivityWithStats?, StreakInsights?>> {
+        return authRepository.currentUser.flatMapLatest { user ->
+            val uid = user?.uid ?: getUserId()
+            combine(
+                activityDao.getActivityById(activityId, uid),
+                activityRecordDao.getRecordsForActivity(activityId, uid)
+            ) { entity, records ->
+                if (entity == null) {
+                    null to null
+                } else {
+                    val activityItem = entity.toDomain()
+                    val domainRecords = records.map { it.toDomain() }
+                    val today = LocalDate.now()
+                    val stats = StreakCalculator.calculateStats(activityItem, domainRecords, today)
+                    val insights = StreakCalculator.computeStreakInsights(activityItem, domainRecords, today)
+                    stats to insights
+                }
+            }
+        }.flowOn(Dispatchers.Default)
     }
 
     fun getActivityWithStats(activityId: Int): Flow<ActivityWithStats?> {
@@ -288,7 +423,7 @@ class ActivityRepository @Inject constructor(
                     StreakCalculator.calculateStats(activityItem, domainRecords, LocalDate.now())
                 }
             }
-        }
+        }.flowOn(Dispatchers.Default)
     }
 
     fun getStreakInsights(activityId: Int): Flow<StreakInsights?> {
@@ -305,7 +440,7 @@ class ActivityRepository @Inject constructor(
                     StreakCalculator.computeStreakInsights(activityItem, domainRecords, LocalDate.now())
                 }
             }
-        }
+        }.flowOn(Dispatchers.Default)
     }
 
     fun getMonthlyRecords(activityId: Int, yearMonth: YearMonth): Flow<Map<LocalDate, ActivityRecord>> {
@@ -315,7 +450,17 @@ class ActivityRepository @Inject constructor(
             activityRecordDao.getRecordsForMonth(activityId, monthPrefix, uid).map { list ->
                 list.map { it.toDomain() }.associateBy { it.date }
             }
-        }
+        }.flowOn(Dispatchers.Default)
+    }
+
+    suspend fun getCurrentMonthPhotoUris(): List<String> = withContext(Dispatchers.IO) {
+        val uid = authRepository.currentUser.value?.uid?.takeIf { it.isNotBlank() } ?: getUserId()
+        if (uid.isBlank()) return@withContext emptyList()
+        val now = YearMonth.now()
+        val monthPrefix = String.format(Locale.US, "%04d-%02d", now.year, now.monthValue)
+        activityRecordDao.getMonthPhotoUrisDirect(monthPrefix, uid)
+            .distinct()
+            .filter { File(it).exists() }
     }
 
     suspend fun createActivity(

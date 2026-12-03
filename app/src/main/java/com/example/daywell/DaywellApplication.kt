@@ -18,14 +18,16 @@ class DaywellApplication : Application() {
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            notificationManager.deleteNotificationChannel(ReminderWorker.LEGACY_CHANNEL_ID)
             val channel = NotificationChannel(
                 ReminderWorker.CHANNEL_ID,
-                "Daily Reminders",
+                "Daynox Daily Reminders",
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
                 description = "Daily activity streak reminders"
+                setShowBadge(false)
             }
-            val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             notificationManager.createNotificationChannel(channel)
         }
     }

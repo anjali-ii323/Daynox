@@ -22,3 +22,8 @@ local.properties
 *.apk
 *.aab
 
+# Release signing secrets
+keystore.properties
+*.jks
+*.keystore
+

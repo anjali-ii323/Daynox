@@ -3,6 +3,8 @@ package com.example.daywell.ui.screens.home
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import coil.imageLoader
+import coil.request.ImageRequest
 import com.example.daywell.data.repository.ActivityRepository
 import com.example.daywell.data.repository.AuthRepository
 import com.example.daywell.data.repository.WordOfTheDayRepository
@@ -11,6 +13,7 @@ import com.example.daywell.preferences.DataStoreManager
 import com.example.daywell.workers.ReminderScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -20,6 +23,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.File
 import java.time.LocalDate
 import javax.inject.Inject
 
@@ -54,10 +58,25 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             activityRepository.ensureUserDataSynced()
             activityRepository.deduplicateActivities()
+            preloadCurrentMonthThumbnails()
 
             val enabled = dataStoreManager.reminderEnabled.first()
             val mode = dataStoreManager.reminderMode.first()
             ReminderScheduler.scheduleReminders(context, enabled, mode)
+        }
+    }
+
+    private fun preloadCurrentMonthThumbnails() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val uris = activityRepository.getCurrentMonthPhotoUris()
+            val imageLoader = context.imageLoader
+            for (path in uris) {
+                val request = ImageRequest.Builder(context)
+                    .data(File(path))
+                    .size(120)
+                    .build()
+                imageLoader.enqueue(request)
+            }
         }
     }
 
@@ -116,6 +135,7 @@ class HomeViewModel @Inject constructor(
             )
             if (savedPath != null) {
                 activityRepository.attachPhotoProof(activityId, date, savedPath)
+                preloadCurrentMonthThumbnails()
             }
         }
     }

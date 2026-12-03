@@ -2,11 +2,16 @@ package com.example.daywell.ui.navigation
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +39,7 @@ import com.example.daywell.ui.screens.detail.ActivityDetailViewModel
 import com.example.daywell.ui.screens.home.HomeScreen
 import com.example.daywell.ui.screens.home.HomeViewModel
 import com.example.daywell.ui.screens.profile.ProfileViewModel
+import com.example.daywell.ui.theme.OffWhiteBackground
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -77,7 +83,9 @@ fun DaywellNavGraph(
 
     AnimatedContent(
         targetState = showSplash,
-        modifier = modifier,
+        modifier = modifier
+            .fillMaxSize()
+            .background(OffWhiteBackground),
         transitionSpec = {
             if (!targetState) {
                 (fadeIn(animationSpec = tween(300)) +
@@ -98,7 +106,10 @@ fun DaywellNavGraph(
         } else {
             NavHost(
                 navController = navController,
-                startDestination = initialDestination
+                startDestination = initialDestination,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(OffWhiteBackground)
             ) {
                 // Welcome Screen
                 composable(
@@ -203,16 +214,20 @@ fun DaywellNavGraph(
                 composable(
                     route = Screen.Home.route,
                     exitTransition = {
-                        slideOutOfContainer(
-                            towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                            animationSpec = tween(300)
-                        )
+                        slideOutHorizontally(
+                            tween(
+                                durationMillis = 280,
+                                easing = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)
+                            )
+                        ) { -it / 4 }
                     },
                     popEnterTransition = {
-                        slideIntoContainer(
-                            towards = AnimatedContentTransitionScope.SlideDirection.End,
-                            animationSpec = tween(300)
-                        )
+                        slideInHorizontally(
+                            tween(
+                                durationMillis = 280,
+                                easing = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)
+                            )
+                        ) { -it / 4 }
                     }
                 ) {
                     val homeViewModel: HomeViewModel = hiltViewModel()
@@ -241,28 +256,36 @@ fun DaywellNavGraph(
                         navArgument("activityId") { type = NavType.IntType }
                     ),
                     enterTransition = {
-                        slideIntoContainer(
-                            towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                            animationSpec = tween(300)
-                        )
+                        slideInHorizontally(
+                            tween(
+                                durationMillis = 280,
+                                easing = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)
+                            )
+                        ) { it }
                     },
                     exitTransition = {
-                        slideOutOfContainer(
-                            towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                            animationSpec = tween(300)
-                        )
+                        slideOutHorizontally(
+                            tween(
+                                durationMillis = 280,
+                                easing = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)
+                            )
+                        ) { -it / 4 }
                     },
                     popEnterTransition = {
-                        slideIntoContainer(
-                            towards = AnimatedContentTransitionScope.SlideDirection.End,
-                            animationSpec = tween(300)
-                        )
+                        slideInHorizontally(
+                            tween(
+                                durationMillis = 280,
+                                easing = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)
+                            )
+                        ) { -it / 4 }
                     },
                     popExitTransition = {
-                        slideOutOfContainer(
-                            towards = AnimatedContentTransitionScope.SlideDirection.End,
-                            animationSpec = tween(300)
-                        )
+                        slideOutHorizontally(
+                            tween(
+                                durationMillis = 280,
+                                easing = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)
+                            )
+                        ) { it }
                     }
                 ) {
                     val detailViewModel: ActivityDetailViewModel = hiltViewModel()

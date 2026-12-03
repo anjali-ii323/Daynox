@@ -6,19 +6,21 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.daywell.data.repository.ActivityRepository
+import com.example.daywell.ui.components.buildCalendarWeeks
 import com.example.daywell.util.PhotoStorageHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.File
 import java.time.LocalDate
 import java.time.YearMonth
 import javax.inject.Inject
@@ -67,28 +69,40 @@ class ActivityDetailViewModel @Inject constructor(
         )
     }
 
-    val uiState: StateFlow<ActivityDetailUiState> = combine(
-        activityRepository.getActivityWithStats(activityId),
-        activityRepository.getStreakInsights(activityId),
-        monthlyRecordsFlow,
-        localStateFlow
-    ) { stats, insights, records, local ->
-        ActivityDetailUiState(
-            isLoading = stats == null && !local.isArchivedOrDeleted,
-            activityWithStats = stats,
-            streakInsights = insights,
-            currentMonth = local.currentMonth,
-            monthlyRecords = records,
-            selectedDate = local.selectedDate,
-            activeDialog = local.activeDialog,
-            selectedPhotoPath = local.selectedPhotoPath,
-            isArchivedOrDeleted = local.isArchivedOrDeleted
-        )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        initialValue = ActivityDetailUiState()
-    )
+    private val _uiState = MutableStateFlow(ActivityDetailUiState())
+    val uiState: StateFlow<ActivityDetailUiState> = _uiState.asStateFlow()
+
+    init {
+        viewModelScope.launch(Dispatchers.IO) {
+            combine(
+                activityRepository.getActivityDetailData(activityId),
+                monthlyRecordsFlow,
+                localStateFlow
+            ) { (stats, insights), records, local ->
+                val today = LocalDate.now()
+                val weeks = buildCalendarWeeks(local.currentMonth, records, today)
+                val selectedValidPhoto = records[local.selectedDate]
+                    ?.photoUri
+                    ?.takeIf { File(it).exists() }
+
+                ActivityDetailUiState(
+                    isLoading = stats == null && !local.isArchivedOrDeleted,
+                    activityWithStats = stats,
+                    streakInsights = insights,
+                    currentMonth = local.currentMonth,
+                    monthlyRecords = records,
+                    calendarWeeks = weeks,
+                    selectedDate = local.selectedDate,
+                    selectedDateValidPhotoUri = selectedValidPhoto,
+                    activeDialog = local.activeDialog,
+                    selectedPhotoPath = local.selectedPhotoPath,
+                    isArchivedOrDeleted = local.isArchivedOrDeleted
+                )
+            }.collect { computedState ->
+                _uiState.value = computedState
+            }
+        }
+    }
 
     fun onDateSelected(date: LocalDate) {
         _selectedDate.update { date }

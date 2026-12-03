@@ -3,6 +3,8 @@ package com.example.daywell.ui.screens.detail
 import com.example.daywell.domain.model.ActivityRecord
 import com.example.daywell.domain.model.ActivityWithStats
 import com.example.daywell.domain.model.StreakInsights
+import com.example.daywell.ui.components.CalendarDaySlot
+import com.example.daywell.ui.components.buildCalendarWeeks
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -21,7 +23,9 @@ data class ActivityDetailUiState(
     val streakInsights: StreakInsights? = null,
     val currentMonth: YearMonth = YearMonth.now(),
     val monthlyRecords: Map<LocalDate, ActivityRecord> = emptyMap(),
+    val calendarWeeks: List<List<CalendarDaySlot>> = buildCalendarWeeks(YearMonth.now(), emptyMap()),
     val selectedDate: LocalDate = LocalDate.now(),
+    val selectedDateValidPhotoUri: String? = null,
     val activeDialog: DetailDialog = DetailDialog.NONE,
     val selectedPhotoPath: String? = null,
     val isArchivedOrDeleted: Boolean = false

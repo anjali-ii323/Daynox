@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -51,8 +52,11 @@ import androidx.compose.material.icons.outlined.Park
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Spa
 import androidx.compose.material.icons.outlined.Vibration
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material.icons.outlined.ZoomIn
@@ -102,6 +106,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -153,6 +160,8 @@ fun ProfileScreen(
     val uiState by viewModel.uiState.collectAsState()
     val archivedActivities by viewModel.archivedActivities.collectAsState()
     var showLogoutConfirmDialog by remember { mutableStateOf(false) }
+    var showDeleteAccountDialog by remember { mutableStateOf(false) }
+    var showPrivacyDialog by remember { mutableStateOf(false) }
     var showPhotoBottomSheet by remember { mutableStateOf(false) }
     var showCropDialog by remember { mutableStateOf(false) }
     var showSettingsSheet by remember { mutableStateOf(false) }
@@ -355,7 +364,7 @@ fun ProfileScreen(
                     border = BorderStroke(0.5.dp, SagePrimary.copy(alpha = 0.35f))
                 ) {
                     Text(
-                        text = "Member since Nov 2026",
+                        text = uiState.memberSinceText,
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontWeight = FontWeight.Medium,
                             color = SagePrimary,
@@ -630,7 +639,11 @@ fun ProfileScreen(
                                 )
                             )
                             Text(
-                                text = if (uiState.isLoggedIn && uiState.email.isNotBlank()) uiState.email else "Guest Account",
+                                text = if (uiState.isLoggedIn && uiState.email.isNotBlank()) {
+                                    uiState.email
+                                } else {
+                                    uiState.name.ifBlank { "Signed-in Account" }
+                                },
                                 style = MaterialTheme.typography.bodyMedium.copy(
                                     fontWeight = FontWeight.SemiBold,
                                     color = CharcoalDark,
@@ -838,13 +851,14 @@ fun ProfileScreen(
 
                             OutlinedButton(
                                 onClick = { viewModel.triggerBackup() },
+                                enabled = !uiState.isSyncing,
                                 shape = RoundedCornerShape(8.dp),
                                 border = BorderStroke(1.dp, SagePrimary),
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = SagePrimary),
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                             ) {
                                 Text(
-                                    text = "Sync Now",
+                                    text = if (uiState.isSyncing) "Syncing..." else "Sync Now",
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold)
                                 )
                             }
@@ -855,7 +869,7 @@ fun ProfileScreen(
                             Text(
                                 text = uiState.backupSuccessMessage!!,
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    color = SagePrimary,
+                                    color = if (uiState.backupIsError) ErrorMuted else SagePrimary,
                                     fontWeight = FontWeight.Medium,
                                     fontSize = 11.sp
                                 )
@@ -925,6 +939,67 @@ fun ProfileScreen(
                     }
                 }
 
+                // 3.7 Privacy & Data Card
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = WarmBeigeSurface),
+                    border = BorderStroke(1.dp, SubtleBorder)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                showSettingsSheet = false
+                                showPrivacyDialog = true
+                            }
+                            .padding(14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Surface(
+                                modifier = Modifier.size(34.dp),
+                                shape = RoundedCornerShape(8.dp),
+                                color = BotanicalTint
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Shield,
+                                        contentDescription = null,
+                                        tint = SagePrimary,
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.width(10.dp))
+
+                            Column {
+                                Text(
+                                    text = "Privacy & Data",
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontWeight = FontWeight.Medium,
+                                        color = CharcoalDark,
+                                        fontSize = 13.sp
+                                    )
+                                )
+                                Text(
+                                    text = "How your habits & photos are stored",
+                                    style = MaterialTheme.typography.labelSmall.copy(color = CharcoalMuted)
+                                )
+                            }
+                        }
+
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = "View Privacy & Data Policy",
+                            tint = CharcoalMuted,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+
                 // 4. Log Out row
                 Surface(
                     modifier = Modifier
@@ -962,7 +1037,52 @@ fun ProfileScreen(
                     }
                 }
 
-                // Footer: Daynox v1.0
+                // 4.5 Delete Account row
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable {
+                            showSettingsSheet = false
+                            viewModel.clearDeleteAccountError()
+                            showDeleteAccountDialog = true
+                        },
+                    shape = RoundedCornerShape(12.dp),
+                    color = WarmBeigeSurface,
+                    border = BorderStroke(1.dp, SubtleBorder)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Delete,
+                            contentDescription = "Delete Account",
+                            tint = ErrorMuted.copy(alpha = 0.85f),
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = "Delete Account",
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontWeight = FontWeight.Medium,
+                                color = ErrorMuted.copy(alpha = 0.9f),
+                                fontSize = 13.sp
+                            )
+                        )
+                    }
+                }
+
+                // Footer: App Version
+                val appVersion = remember(context) {
+                    try {
+                        context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.0.0"
+                    } catch (_: Exception) {
+                        "1.0.0"
+                    }
+                }
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -970,7 +1090,7 @@ fun ProfileScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "Daynox v1.0 • Mindful Daily Practices",
+                        text = "Daynox v$appVersion • Mindful Daily Practices",
                         style = MaterialTheme.typography.labelSmall.copy(
                             color = CharcoalMuted,
                             fontSize = 11.sp
@@ -1308,8 +1428,7 @@ fun ProfileScreen(
 
     // Edit Profile Dialog
     if (uiState.showEditDialog) {
-        var editedName by remember { mutableStateOf(uiState.name) }
-        var editedEmail by remember { mutableStateOf(uiState.email) }
+        var editedName by remember(uiState.name) { mutableStateOf(uiState.name) }
 
         val textFieldColors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = Color(0xFF1E2420),
@@ -1438,11 +1557,20 @@ fun ProfileScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
-                        value = editedEmail,
-                        onValueChange = { editedEmail = it },
+                        value = uiState.email,
+                        onValueChange = { },
                         label = { Text("Email Address") },
+                        readOnly = true,
+                        enabled = false,
+                        supportingText = {
+                            Text(
+                                text = "Sign-in email is tied to your account and cannot be edited here",
+                                color = CharcoalMuted,
+                                fontSize = 11.sp
+                            )
+                        },
                         singleLine = true,
-                        textStyle = textStyle,
+                        textStyle = textStyle.copy(color = CharcoalMuted),
                         colors = textFieldColors,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -1450,7 +1578,8 @@ fun ProfileScreen(
             },
             confirmButton = {
                 Button(
-                    onClick = { viewModel.saveProfile(editedName, editedEmail) },
+                    onClick = { viewModel.saveProfile(editedName) },
+                    enabled = editedName.isNotBlank(),
                     colors = ButtonDefaults.buttonColors(containerColor = SagePrimary)
                 ) {
                     Text("Save", color = Color.White)
@@ -1510,6 +1639,147 @@ fun ProfileScreen(
             dismissButton = {
                 TextButton(onClick = { showLogoutConfirmDialog = false }) {
                     Text("Cancel", color = CharcoalMuted)
+                }
+            },
+            containerColor = WarmCardSurface
+        )
+    }
+
+    // Delete Account Confirmation Dialog
+    if (showDeleteAccountDialog) {
+        var confirmPassword by remember { mutableStateOf("") }
+        var passwordVisible by remember { mutableStateOf(false) }
+
+        AlertDialog(
+            onDismissRequest = {
+                if (!uiState.isDeletingAccount) {
+                    showDeleteAccountDialog = false
+                }
+            },
+            title = {
+                Text(
+                    text = "Delete Account",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        color = CharcoalDark
+                    )
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = "This permanently deletes your Daynox account, cloud habits, and check-in history. This action cannot be undone.",
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            color = CharcoalMedium,
+                            lineHeight = 18.sp
+                        )
+                    )
+                    OutlinedTextField(
+                        value = confirmPassword,
+                        onValueChange = {
+                            confirmPassword = it
+                            if (uiState.deleteAccountError != null) {
+                                viewModel.clearDeleteAccountError()
+                            }
+                        },
+                        label = { Text("Confirm Password") },
+                        singleLine = true,
+                        enabled = !uiState.isDeletingAccount,
+                        visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        trailingIcon = {
+                            IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                                Icon(
+                                    imageVector = if (passwordVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                    contentDescription = "Toggle password visibility",
+                                    tint = CharcoalMuted
+                                )
+                            }
+                        },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = CharcoalDark,
+                            unfocusedTextColor = CharcoalDark,
+                            focusedBorderColor = ErrorMuted,
+                            unfocusedBorderColor = SubtleBorder,
+                            focusedLabelColor = ErrorMuted,
+                            cursorColor = ErrorMuted
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (uiState.deleteAccountError != null) {
+                        Text(
+                            text = uiState.deleteAccountError!!,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = ErrorMuted,
+                                fontWeight = FontWeight.Medium
+                            )
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { viewModel.deleteAccount(confirmPassword) },
+                    enabled = confirmPassword.isNotEmpty() && !uiState.isDeletingAccount,
+                    colors = ButtonDefaults.buttonColors(containerColor = ErrorMuted)
+                ) {
+                    Text(
+                        text = if (uiState.isDeletingAccount) "Deleting..." else "Delete Forever",
+                        color = Color.White
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showDeleteAccountDialog = false },
+                    enabled = !uiState.isDeletingAccount
+                ) {
+                    Text("Cancel", color = CharcoalMuted)
+                }
+            },
+            containerColor = WarmCardSurface
+        )
+    }
+
+    // Privacy & Data Dialog
+    if (showPrivacyDialog) {
+        AlertDialog(
+            onDismissRequest = { showPrivacyDialog = false },
+            title = {
+                Text(
+                    text = "Privacy & Data",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        color = CharcoalDark
+                    )
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "• Account & Habits: Your name, email, habits, and check-in history are synced securely with Firebase Authentication and Cloud Firestore so your progress stays backed up.",
+                        style = MaterialTheme.typography.bodySmall.copy(color = CharcoalMedium, lineHeight = 18.sp)
+                    )
+                    Text(
+                        text = "• Photos & Avatars: Profile photos and habit proof photos are stored privately on your device.",
+                        style = MaterialTheme.typography.bodySmall.copy(color = CharcoalMedium, lineHeight = 18.sp)
+                    )
+                    Text(
+                        text = "• Notifications: Daily reminders run locally on your device using Android WorkManager—no third-party push trackers are used.",
+                        style = MaterialTheme.typography.bodySmall.copy(color = CharcoalMedium, lineHeight = 18.sp)
+                    )
+                    Text(
+                        text = "• Your Control: You can permanently delete your account and all cloud/local data anytime from Settings → Delete Account.",
+                        style = MaterialTheme.typography.bodySmall.copy(color = CharcoalMedium, lineHeight = 18.sp)
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { showPrivacyDialog = false },
+                    colors = ButtonDefaults.buttonColors(containerColor = SagePrimary)
+                ) {
+                    Text("Got It", color = Color.White)
                 }
             },
             containerColor = WarmCardSurface

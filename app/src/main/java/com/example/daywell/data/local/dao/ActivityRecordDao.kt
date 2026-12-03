@@ -49,4 +49,10 @@ interface ActivityRecordDao {
 
     @Query("UPDATE activity_records SET userId = :toUid WHERE userId = :fromUid")
     suspend fun migrateRecordsUserId(fromUid: String, toUid: String)
+
+    @Query("DELETE FROM activity_records WHERE userId = :userId")
+    suspend fun deleteAllRecordsForUser(userId: String)
+
+    @Query("SELECT photoUri FROM activity_records WHERE userId = :userId AND date LIKE :monthPrefix || '%' AND photoUri IS NOT NULL AND photoUri != ''")
+    suspend fun getMonthPhotoUrisDirect(monthPrefix: String, userId: String): List<String>
 }

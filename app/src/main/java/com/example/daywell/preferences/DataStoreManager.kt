@@ -29,7 +29,7 @@ class DataStoreManager @Inject constructor(
         val KEY_REMINDER_MINUTE = intPreferencesKey("reminder_minute")
         val KEY_USER_NAME = stringPreferencesKey("user_name")
         val KEY_USER_EMAIL = stringPreferencesKey("user_email")
-        val KEY_USER_PASSWORD = stringPreferencesKey("user_password")
+        private val LEGACY_KEY_USER_PASSWORD = stringPreferencesKey("user_password")
         val KEY_USER_UID = stringPreferencesKey("user_uid")
         val KEY_IS_LOGGED_IN = booleanPreferencesKey("is_logged_in")
         val KEY_LAST_BACKUP = stringPreferencesKey("last_backup")
@@ -92,10 +92,6 @@ class DataStoreManager @Inject constructor(
         preferences[KEY_USER_EMAIL] ?: ""
     }
 
-    val userPassword: Flow<String> = dataStore.data.map { preferences ->
-        preferences[KEY_USER_PASSWORD] ?: ""
-    }
-
     val userUid: Flow<String> = dataStore.data.map { preferences ->
         preferences[KEY_USER_UID] ?: ""
     }
@@ -133,7 +129,7 @@ class DataStoreManager @Inject constructor(
         }
     }
 
-    suspend fun saveUserProfile(name: String, email: String, uid: String = "", password: String = "") {
+    suspend fun saveUserProfile(name: String, email: String, uid: String = "") {
         dataStore.edit { preferences ->
             val trimmedName = name.trim()
             if (trimmedName.isNotEmpty()) {
@@ -146,9 +142,7 @@ class DataStoreManager @Inject constructor(
             if (uid.isNotEmpty()) {
                 preferences[KEY_USER_UID] = uid
             }
-            if (password.isNotEmpty()) {
-                preferences[KEY_USER_PASSWORD] = password
-            }
+            preferences.remove(LEGACY_KEY_USER_PASSWORD)
             preferences[KEY_IS_LOGGED_IN] = true
         }
     }
@@ -157,6 +151,20 @@ class DataStoreManager @Inject constructor(
         dataStore.edit { preferences ->
             preferences[KEY_IS_LOGGED_IN] = false
             preferences[KEY_USER_UID] = ""
+            preferences.remove(LEGACY_KEY_USER_PASSWORD)
+        }
+    }
+
+    suspend fun clearAccountData() {
+        dataStore.edit { preferences ->
+            preferences[KEY_IS_LOGGED_IN] = false
+            preferences[KEY_USER_UID] = ""
+            preferences[KEY_USER_NAME] = ""
+            preferences[KEY_USER_EMAIL] = ""
+            preferences[KEY_USER_AVATAR] = ""
+            preferences[KEY_LAST_BACKUP] = "Active"
+            preferences[KEY_REMINDER_ENABLED] = false
+            preferences.remove(LEGACY_KEY_USER_PASSWORD)
         }
     }
 

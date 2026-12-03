@@ -18,12 +18,13 @@ object DatabaseModule {
 
     @Provides
     @Singleton
+    @Suppress("DEPRECATION")
     fun provideDatabase(@ApplicationContext context: Context): DaywellDatabase {
         return Room.databaseBuilder(
             context,
             DaywellDatabase::class.java,
             "daywell_database"
-        ).fallbackToDestructiveMigration(dropAllTables = true).build()
+        ).fallbackToDestructiveMigrationFrom(1, 2, 3).build()
     }
 
     @Provides
