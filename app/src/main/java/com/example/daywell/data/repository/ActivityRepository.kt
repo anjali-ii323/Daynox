@@ -1,5 +1,6 @@
 package com.example.daywell.data.repository
 
+import android.content.Context
 import com.example.daywell.data.local.dao.ActivityDao
 import com.example.daywell.data.local.dao.ActivityRecordDao
 import com.example.daywell.data.local.entity.ActivityEntity
@@ -10,8 +11,10 @@ import com.example.daywell.domain.model.ActivityWithStats
 import com.example.daywell.domain.model.StreakInsights
 import com.example.daywell.domain.usecase.StreakCalculator
 import com.example.daywell.preferences.DataStoreManager
+import com.example.daywell.util.PhotoStorageHelper
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -42,7 +45,8 @@ class ActivityRepository @Inject constructor(
     private val activityDao: ActivityDao,
     private val activityRecordDao: ActivityRecordDao,
     private val authRepository: AuthRepository,
-    private val dataStoreManager: DataStoreManager
+    private val dataStoreManager: DataStoreManager,
+    @param:ApplicationContext private val context: Context
 ) {
     private val dateFormatter = DateTimeFormatter.ISO_LOCAL_DATE
     private val syncScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -541,17 +545,36 @@ class ActivityRepository @Inject constructor(
             deleteRecordCloudAsync(uid, activityId, dateStr)
             false
         } else {
+            val restoredPhoto = photoUri ?: PhotoStorageHelper.findLatestProofPhoto(context, activityId, dateStr)
             val record = ActivityRecordEntity(
                 userId = uid,
                 activityId = activityId,
                 date = dateStr,
                 completedAt = System.currentTimeMillis(),
-                photoUri = photoUri,
+                photoUri = restoredPhoto,
                 note = note
             )
             activityRecordDao.insertRecord(record)
             pushRecordAsync(record)
             true
+        }
+    }
+
+    suspend fun restoreOrphanedProofPhotos() = withContext(Dispatchers.IO) {
+        val uid = authRepository.currentUser.value?.uid?.takeIf { it.isNotBlank() } ?: getUserId()
+        if (uid.isBlank()) return@withContext
+        val records = activityRecordDao.getAllRecords(uid).first()
+        for (record in records) {
+            val currentPath = record.photoUri
+            val isMissing = currentPath.isNullOrBlank() || !File(currentPath).exists()
+            if (isMissing) {
+                val found = PhotoStorageHelper.findLatestProofPhoto(context, record.activityId, record.date)
+                if (found != null) {
+                    val updated = record.copy(photoUri = found)
+                    activityRecordDao.updateRecord(updated)
+                    pushRecordAsync(updated)
+                }
+            }
         }
     }
 

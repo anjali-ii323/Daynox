@@ -100,6 +100,7 @@ fun HomeScreen(
     var selectedDate by remember { mutableStateOf(LocalDate.now()) }
     var selectedHabitForAction by remember { mutableStateOf<ActivityWithStats?>(null) }
     var showDeleteConfirmationDialog by remember { mutableStateOf(false) }
+    var pendingUncheckHabit by remember { mutableStateOf<ActivityWithStats?>(null) }
 
     var displayedOrder by remember { mutableStateOf<List<Int>>(emptyList()) }
     val coroutineScope = rememberCoroutineScope()
@@ -304,7 +305,11 @@ fun HomeScreen(
                                     },
                                     onToggleCompletion = {
                                         if (isToday) {
-                                            viewModel.toggleActivityCompletion(item.activity.id)
+                                            if (item.completedToday && item.todayRecord?.photoUri != null) {
+                                                pendingUncheckHabit = item
+                                            } else {
+                                                viewModel.toggleActivityCompletion(item.activity.id)
+                                            }
                                         }
                                     },
                                     isCheckInEnabled = isToday,
@@ -395,6 +400,53 @@ fun HomeScreen(
                         Text(
                             text = "Cancel",
                             color = CharcoalMedium
+                        )
+                    }
+                },
+                containerColor = Color.White,
+                shape = RoundedCornerShape(16.dp)
+            )
+        }
+
+        if (pendingUncheckHabit != null) {
+            val habitToUncheck = pendingUncheckHabit!!
+            AlertDialog(
+                onDismissRequest = { pendingUncheckHabit = null },
+                title = {
+                    Text(
+                        text = "Uncheck ${habitToUncheck.activity.name}?",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            color = CharcoalDark
+                        )
+                    )
+                },
+                text = {
+                    Text(
+                        text = "This check-in has a photo proof attached for today. Unchecking will mark it incomplete (your photo will be restored if you check it back on).",
+                        style = MaterialTheme.typography.bodyMedium.copy(color = CharcoalMedium)
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            viewModel.toggleActivityCompletion(habitToUncheck.activity.id)
+                            pendingUncheckHabit = null
+                        }
+                    ) {
+                        Text(
+                            text = "Uncheck",
+                            color = Color(0xFFBA1A1A),
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pendingUncheckHabit = null }) {
+                        Text(
+                            text = "Keep",
+                            color = SagePrimary,
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 },

@@ -148,8 +148,9 @@ class ActivityDetailViewModel @Inject constructor(
             val record = uiState.value.monthlyRecords[date]
             if (record?.photoUri != null) {
                 PhotoStorageHelper.deleteProofPhoto(record.photoUri)
-                activityRepository.removePhotoProof(activityId, date)
             }
+            PhotoStorageHelper.deleteAllProofPhotosForDate(context, activityId, date.toString())
+            activityRepository.removePhotoProof(activityId, date)
             if (_activeDialog.value == DetailDialog.VIEW_PHOTO) {
                 _activeDialog.update { DetailDialog.NONE }
             }

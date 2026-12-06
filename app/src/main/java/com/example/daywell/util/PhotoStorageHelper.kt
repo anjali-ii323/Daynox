@@ -60,4 +60,43 @@ object PhotoStorageHelper {
             e.printStackTrace()
         }
     }
+
+    fun findLatestProofPhoto(
+        context: Context,
+        activityId: Int,
+        dateStr: String
+    ): String? {
+        return try {
+            val proofsDir = File(context.filesDir, "proofs")
+            if (!proofsDir.exists()) return null
+            val prefix = "proof_${activityId}_${dateStr}_"
+            proofsDir.listFiles { _, name ->
+                name.startsWith(prefix) && name.endsWith(".jpg")
+            }
+                ?.filter { it.isFile && it.length() > 0L }
+                ?.maxByOrNull { it.lastModified() }
+                ?.absolutePath
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun deleteAllProofPhotosForDate(
+        context: Context,
+        activityId: Int,
+        dateStr: String
+    ) {
+        try {
+            val proofsDir = File(context.filesDir, "proofs")
+            if (!proofsDir.exists()) return
+            val prefix = "proof_${activityId}_${dateStr}_"
+            proofsDir.listFiles { _, name ->
+                name.startsWith(prefix) && name.endsWith(".jpg")
+            }?.forEach { file ->
+                if (file.exists()) file.delete()
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
 }

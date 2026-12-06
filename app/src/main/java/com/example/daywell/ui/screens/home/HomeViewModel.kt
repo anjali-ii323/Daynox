@@ -58,6 +58,7 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             activityRepository.ensureUserDataSynced()
             activityRepository.deduplicateActivities()
+            activityRepository.restoreOrphanedProofPhotos()
             preloadCurrentMonthThumbnails()
 
             val enabled = dataStoreManager.reminderEnabled.first()
